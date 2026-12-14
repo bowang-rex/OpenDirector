@@ -22,6 +22,7 @@ from opendirector.domain.projects import ProjectError
 from opendirector.integrations.capability_probe import CapabilityProbe, automatic, identity
 from opendirector.integrations.generation_capability_parameters import generation_capability_parameters
 from opendirector.integrations.volcengine import endpoint
+from opendirector.integrations.chat_completions import token_limit_field
 
 
 class AvailabilityError(ProjectError):
@@ -222,6 +223,17 @@ class ModelAvailability:
                 or (exposed and exposed.exposure == 'disabled')):
             return None
         return route.request
+
+    def declared_output_limit(self, config) -> int | None:
+        """Largest output budget the declared chat route accepts; None when it declares none."""
+        request = next((value for value in requests_for(config) if value.operation == 'chat'), None)
+        contract = self.request_constraints(config, request)
+        if contract is None:
+            return None
+        constraint = contract.parameters.get(token_limit_field(config))
+        if constraint is None or constraint.support == 'unsupported' or constraint.maximum is None:
+            return None
+        return int(constraint.maximum)
 
     def image_execution_policy(self, config):
         policy = image_input_policy(config)

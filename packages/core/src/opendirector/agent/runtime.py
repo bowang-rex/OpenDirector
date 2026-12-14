@@ -139,7 +139,7 @@ async def resolve_runtime_model(runtime: str, model: str | None) -> str | None:
 class AgentRuntimes:
     def __init__(self, projects, generation, configs, provider=None):
         self.business = AgentTools(projects, generation, configs, provider)
-        self.adapter = native.NativeRuntime(provider)
+        self.adapter = native.NativeRuntime(provider, getattr(generation, 'availability', None))
         self.jiuwenswarm = jiuwenswarm.JiuwenSwarmRuntime()
 
     async def stream(self, run: RunContext) -> AsyncIterator[AgentEvent]:

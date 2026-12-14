@@ -191,22 +191,24 @@ def test_empty_upstream_body_is_explicitly_terminated(tmp_path):
 
 
 def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission(tmp_path):
-    from opendirector.integrations.chat_completions import gateway_output_limit
+    from opendirector.integrations.chat_completions import GATEWAY_MAX_TOKENS, gateway_output_limit
     from opendirector_api.agent import _assistant_request
 
     seen_payloads = []
+    # (config, thinking, incoming limits, (forwarded field, budget), budget admission checks)
     cases = [
-        ({'id': 'c1', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'auto', {'max_tokens': 4096}, ('max_completion_tokens', 32768)),
-        ({'id': 'c2', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 65536)),
-        ({'id': 'c3', 'kind': 'agent', 'modelId': 'gpt-4o', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192)),
-        ({'id': 'c4', 'kind': 'agent', 'modelId': 'gpt-4.1', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192)),
-        ({'id': 'c5', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_completion_tokens': 1024}, ('max_tokens', 65536)),
-        ({'id': 'c6', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 131072)),
-        ({'id': 'c7', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 57344)),
-        ({'id': 'c8', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 65536)),
-        ({'id': 'c9', 'kind': 'agent', 'modelId': 'qwen-plus', 'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'apiKey': 'sk-q'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 8192)),
-        ({'id': 'c10', 'kind': 'agent', 'modelId': 'deepseek-r1-distill-7b', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_tokens', 8192)),
-        ({'id': 'c11', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_completion_tokens', 8192)),
+        ({'id': 'c1', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'auto', {'max_tokens': 4096}, ('max_completion_tokens', 32768), 32768),
+        ({'id': 'c2', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 65536), 65536),
+        ({'id': 'c3', 'kind': 'agent', 'modelId': 'gpt-4o', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192), 8192),
+        ({'id': 'c4', 'kind': 'agent', 'modelId': 'gpt-4.1', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192), 8192),
+        ({'id': 'c5', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_completion_tokens': 1024}, ('max_tokens', 65536), 65536),
+        ({'id': 'c6', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 131072), 131072),
+        ({'id': 'c7', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 57344), 57344),
+        ({'id': 'c8', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 65536), 65536),
+        ({'id': 'c9', 'kind': 'agent', 'modelId': 'qwen-plus', 'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'apiKey': 'sk-q'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 8192), 8192),
+        # An endpoint without provider-specific handling gets room for reasoning tokens.
+        ({'id': 'c10', 'kind': 'agent', 'modelId': 'deepseek-r1-distill-7b', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_tokens', GATEWAY_MAX_TOKENS), 8192),
+        ({'id': 'c11', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_completion_tokens', GATEWAY_MAX_TOKENS), 8192),
     ]
 
     def capture_handler(req: httpx.Request) -> httpx.Response:
@@ -216,7 +218,7 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
     async def run():
         async with gateway_server(tmp_path, capture_handler) as (gateway, url):
             async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
-                for cfg, thinking, incoming, _ in cases:
+                for cfg, thinking, incoming, _, _ in cases:
                     gateway.config = cfg
                     gateway.thinking = thinking
                     async with client.stream(
@@ -230,17 +232,17 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
 
     asyncio.run(run())
     assert len(seen_payloads) == len(cases)
-    for (cfg, thinking, _, (field, limit)), payload in zip(cases, seen_payloads, strict=True):
+    for (cfg, thinking, _, (field, limit), admitted), payload in zip(cases, seen_payloads, strict=True):
         other = 'max_tokens' if field == 'max_completion_tokens' else 'max_completion_tokens'
         assert payload[field] == limit
         assert other not in payload
-        assert gateway_output_limit(cfg, thinking) == (field, limit)
-        assert _assistant_request(cfg, thinking).parameters == ((field, limit),)
+        assert gateway_output_limit(cfg, thinking) == (field, admitted)
+        assert _assistant_request(cfg, thinking).parameters == ((field, admitted),)
 
 
 def test_motion_max_tokens_preserves_self_hosted_and_openai_ceilings():
     from opendirector.application.motion_generation import _motion_max_tokens
-    from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, gateway_max_tokens
+    from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, GATEWAY_MAX_TOKENS, gateway_max_tokens
 
     self_hosted_gpt5 = {'url': 'http://localhost:8000/v1', 'modelId': 'gpt-5'}
     self_hosted_ds_flash = {'url': 'http://localhost:8000/v1', 'modelId': 'deepseek-flash'}
@@ -249,20 +251,125 @@ def test_motion_max_tokens_preserves_self_hosted_and_openai_ceilings():
 
     assert _motion_max_tokens(self_hosted_gpt5, 'auto') == 32768
     assert _motion_max_tokens(self_hosted_gpt5, 'high') == 65536
-    assert gateway_max_tokens(self_hosted_gpt5, 'high') == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted_gpt5, 'high') == GATEWAY_MAX_TOKENS
 
     assert _motion_max_tokens(self_hosted_ds_flash, 'off') == 32768
     assert _motion_max_tokens(self_hosted_ds_flash, 'auto') == 65536
     assert _motion_max_tokens(self_hosted_ds_flash, 'high') == 131072
-    assert gateway_max_tokens(self_hosted_ds_flash, 'high') == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted_ds_flash, 'high') == GATEWAY_MAX_TOKENS
 
     assert _motion_max_tokens(self_hosted_ds_chat, 'off') == 16384
     assert _motion_max_tokens(self_hosted_ds_chat, 'auto') == 32768
-    assert gateway_max_tokens(self_hosted_ds_chat, 'high') == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted_ds_chat, 'high') == GATEWAY_MAX_TOKENS
 
     assert _motion_max_tokens(openai_legacy, 'auto') == 32768
     assert _motion_max_tokens(openai_legacy, 'high') == 65536
+    # A host with provider-specific handling keeps the budget it had.
     assert gateway_max_tokens(openai_legacy, 'high') == CHAT_MAX_TOKENS
+
+
+def test_gateway_budget_follows_the_declared_ceiling_and_the_admitted_floor():
+    from opendirector.integrations.chat_completions import (
+        CHAT_MAX_TOKENS,
+        GATEWAY_MAX_TOKENS,
+        gateway_chat_payload,
+        gateway_max_tokens,
+    )
+
+    self_hosted = {'url': 'http://localhost:8000/v1', 'modelId': 'reasoning-model', 'apiKey': ''}
+
+    assert gateway_max_tokens(self_hosted) == GATEWAY_MAX_TOKENS
+    # A declared maximum narrows the budget, and a smaller one never undercuts admission.
+    assert gateway_max_tokens(self_hosted, ceiling=16384) == 16384
+    assert gateway_max_tokens(self_hosted, ceiling=8192) == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted, ceiling=1024) == CHAT_MAX_TOKENS
+    assert gateway_chat_payload(self_hosted, [], ceiling=16384)['max_tokens'] == 16384
+    # A known host ignores the ceiling: its budget does not depend on discovery.
+    known = {'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'modelId': 'qwen-plus'}
+    assert gateway_max_tokens(known, ceiling=65536) == CHAT_MAX_TOKENS
+
+
+def test_gateway_wait_follows_the_output_budget():
+    from opendirector.integrations.chat_completions import (
+        CHAT_MAX_TOKENS,
+        gateway_max_tokens,
+        gateway_wait_seconds,
+    )
+
+    self_hosted = {'url': 'http://localhost:8000/v1', 'modelId': 'reasoning-model', 'apiKey': ''}
+    # The wait keeps the rate the original 180 s for 8192 tokens implied.
+    assert gateway_wait_seconds(self_hosted) == 720
+    assert gateway_wait_seconds(self_hosted, ceiling=16384) == 360
+    assert gateway_wait_seconds(self_hosted, ceiling=8192) == 180
+    # A host with provider-specific handling also asks for more than the
+    # admitted budget, and keeps the wait it had.
+    known = {'url': 'https://api.openai.com/v1', 'modelId': 'gpt-5'}
+    assert gateway_max_tokens(known) > CHAT_MAX_TOKENS
+    assert gateway_wait_seconds(known) == 180
+
+
+def test_refused_output_budget_is_retried_once_and_remembered(tmp_path):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        budget = json.loads(request.content)['max_tokens']
+        sent.append(budget)
+        if budget > 8192:
+            return httpx.Response(400, json={'error': {'message': 'max_tokens is too large', 'type': 'invalid_request_error'}})
+        return httpx.Response(200, json={'text': 'ok'})
+
+    async def run():
+        refused = set()
+        gateway = ModelGateway({'modelId': 'small-context', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler), refused_budgets=refused)
+        # Asking for room means waiting longer for it.
+        assert gateway._wait_seconds() == 720
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                for _ in range(2):
+                    response = await client.post(url, headers={'Authorization': 'Bearer local-token'}, json={'messages': []})
+                    assert response.status_code == 200 and response.json() == {'text': 'ok'}
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert refused == {('http://localhost:8000/v1', 'small-context')}
+        # The first turn pays for the refusal once; the next turn starts at the admitted budget.
+        assert sent == [32768, 8192, 8192]
+        # The wait follows: the admitted budget gets the original wait.
+        assert gateway._wait_seconds() == 180
+
+    asyncio.run(run())
+
+
+def test_refusal_at_or_below_the_admitted_budget_is_relayed_without_retry(tmp_path):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)['max_tokens'])
+        return httpx.Response(400, json={'error': 'bad request'})
+
+    async def run():
+        # The declared maximum already keeps the budget at the admitted value, so a
+        # refusal cannot be about the budget and must reach the caller as it is.
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://provider.invalid', 'authMode': 'none'},
+                               'auto', 'local-token', 'project', 'turn', httpx.MockTransport(handler), ceiling=8192)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                async with request(client, url) as response:
+                    assert response.status_code == 400
+                    await response.aread()
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [8192]
+
+    asyncio.run(run())
 
 
 def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
@@ -298,6 +405,12 @@ def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
                 headers={'content-type': 'application/json'},
                 stream=Stream([b'{"error":"bad request"}']),
             ),
+            # The refusal above is retried once at the admitted output budget.
+            httpx.Response(
+                400,
+                headers={'content-type': 'application/json'},
+                stream=Stream([b'{"error":"bad request"}']),
+            ),
         ])
         async with gateway_server(tmp_path, lambda _: next(responses)) as (gateway, url):
             async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
@@ -309,6 +422,7 @@ def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
             assert gateway.close() == summary
 
         rows = records(tmp_path)
+        assert [row['budget'] for row in rows if row['event'] == 'model.budget_retried'] == [8192]
         completed = [row for row in rows if row['event'] == 'model.completed']
         assert len(completed) == 3
         assert completed[0]['usage'] == {
