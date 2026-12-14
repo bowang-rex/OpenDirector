@@ -981,6 +981,64 @@ def test_plain_cli_line_before_events_keeps_the_turn(tmp_path, monkeypatch):
     assert [event['text'] for event in events if event['type'] == 'delta'] == ['output']
 
 
+def _opencode_script(*events):
+    return 'import json\n' + ''.join(
+        'print(json.dumps(' + repr({'sessionID': 's-1', **event}) + '), flush=True)\n' for event in events)
+
+
+def test_opencode_length_finish_without_visible_output_fails_the_turn(tmp_path, monkeypatch):
+    with pytest.raises(ProjectError) as caught:
+        _plain_line_run(tmp_path, monkeypatch, _opencode_script(
+            {'type': 'step_start', 'part': {'type': 'step-start'}},
+            {'type': 'step_finish', 'part': {'type': 'step-finish', 'reason': 'length',
+                                             'tokens': {'output': 0, 'reasoning': 8192}}}))
+    assert caught.value.status == 502
+    assert caught.value.code == 'agent_output_limit'
+    assert '未能生成回复' in str(caught.value)
+
+
+def test_opencode_length_finish_after_visible_output_keeps_the_reply(tmp_path, monkeypatch):
+    events = _plain_line_run(tmp_path, monkeypatch, _opencode_script(
+        {'type': 'step_start', 'part': {'type': 'step-start'}},
+        {'type': 'text', 'part': {'text': 'partial answer'}},
+        {'type': 'step_finish', 'part': {'type': 'step-finish', 'reason': 'length'}}))
+    assert [event['text'] for event in events if event['type'] == 'delta'] == ['partial answer']
+
+
+def test_opencode_length_finish_is_judged_per_step():
+    start = {'type': 'step_start', 'part': {'type': 'step-start'}}
+    finish = {'type': 'step_finish', 'part': {'type': 'step-finish', 'reason': 'length'}}
+    state = {}
+    with pytest.raises(ProjectError) as caught:
+        native.opencode_events(finish, state)
+    assert caught.value.code == 'agent_output_limit'
+    # Text and tool calls are visible output, so a later `length` finish keeps the turn.
+    for visible in ({'type': 'tool_use', 'part': {'type': 'tool', 'state': {'status': 'completed'}}},
+                    {'type': 'text', 'part': {'text': 'visible text'}}):
+        native.opencode_events(start, state)
+        assert native.opencode_events(visible, state) in ([], [{'type': 'delta', 'text': 'visible text'}])
+        assert native.opencode_events(finish, state) == []
+    # A new step starts unseen; whitespace text is not output.
+    native.opencode_events(start, state)
+    assert native.opencode_events({'type': 'text', 'part': {'text': '  '}}, state) == [{'type': 'delta', 'text': '  '}]
+    with pytest.raises(ProjectError) as caught:
+        native.opencode_events(finish, state)
+    assert caught.value.code == 'agent_output_limit'
+    for reason in ('stop', 'tool-calls', 'unknown'):
+        assert native.opencode_events({'type': 'step_finish', 'part': {'type': 'step-finish', 'reason': reason}}, {}) == []
+
+
+def test_opencode_output_limit_error_is_localized_in_english():
+    from opendirector_api.localization import localized_error_for_language
+
+    english = localized_error_for_language(
+        'en-US', chinese='模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。',
+        status=502, code='agent_output_limit',
+    )
+    assert 'output length limit' in english
+    assert '未能生成回复' not in english
+
+
 def test_plain_cli_output_without_events_reports_the_line(tmp_path, monkeypatch):
     with pytest.raises(ProjectError) as caught:
         _plain_line_run(tmp_path, monkeypatch,

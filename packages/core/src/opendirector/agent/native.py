@@ -298,9 +298,37 @@ def text_events(runtime: str, raw: dict) -> list[dict]:
     return []
 
 
+def opencode_events(raw: dict, state: dict) -> list[dict]:
+    """OpenCode text deltas, or a failure for a step that ended at `length` unseen.
+
+    Reasoning tokens share the output budget, so a reasoning model can spend
+    all of it before emitting any text or tool call. OpenCode reports that
+    step as a normal `length` finish and ends the turn, which would otherwise
+    be saved as a reply with no content.
+    """
+    kind = raw.get('type')
+    part = raw.get('part') if isinstance(raw.get('part'), dict) else {}
+    if kind == 'step_start':
+        state.pop('visible', None)
+    elif kind == 'tool_use' or (kind == 'text' and str(part.get('text') or '').strip()):
+        state['visible'] = True
+    if kind == 'step_finish' and part.get('reason') == 'length' and not state.get('visible'):
+        raise ProjectError('模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。', 502,
+                           code='agent_output_limit')
+    return text_events('opencode', raw)
+
+
 class NativeRuntime:
-    def __init__(self, provider=None):
+    def __init__(self, provider=None, availability=None):
         self.transport = provider.transport if isinstance(provider, ChatCompletions) else None
+        self.availability = availability
+        self.refused_budgets: set[tuple[str, str]] = set()
+
+    def output_ceiling(self, config) -> int | None:
+        """Largest output budget the selected route declares it accepts; None when undeclared."""
+        if self.availability is None or not config:
+            return None
+        return self.availability.declared_output_limit(config)
 
     async def stream(self, run: RunContext, gateway: ToolGateway):
         project_id, turn_id = run.project_id, run.turn_id
@@ -369,6 +397,7 @@ class NativeRuntime:
                     model = ModelGateway(
                         config, thinking, token, str(project_id), str(turn_id), self.transport,
                         trace_path=directory / 'agent-runs' / f'{turn_id}.model.jsonl',
+                        ceiling=self.output_ceiling(config), refused_budgets=self.refused_budgets,
                     )
                 model_server = await asyncio.start_server(model.connect, '127.0.0.1', 0) if model else None
                 model_url = f'http://127.0.0.1:{model_server.sockets[0].getsockname()[1]}' if model_server else ''
@@ -529,6 +558,7 @@ class NativeRuntime:
                 run_dir.mkdir(exist_ok=True)
                 native_calls = {}
                 pi_state = {}
+                opencode_state = {}
                 antigravity_state = {'redact': lambda text: redacted(text, config, token)}
                 with (run_dir / f'{turn_id}.{runtime}.jsonl').open('a', encoding='utf-8') as trace:
                     while (event := await queue.get()) is not None:
@@ -540,6 +570,7 @@ class NativeRuntime:
                             for item in (deepseek.events(event['native'], native_calls) if runtime == 'deepseek'
                                     else pi.events(event['native'], pi_state) if runtime == 'pi'
                                     else antigravity.events(event['native'], antigravity_state) if runtime == 'antigravity'
+                                    else opencode_events(event['native'], opencode_state) if runtime == 'opencode'
                                     else text_events(runtime, event['native'])):
                                 yield item
                             if runtime == 'antigravity' and (failure := antigravity_state.pop('failure', None)):

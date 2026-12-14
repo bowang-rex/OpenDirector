@@ -1,6 +1,6 @@
 import asyncio
 import codecs
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 import json
 import logging
 import os
@@ -11,7 +11,13 @@ from time import monotonic, time
 import httpx
 
 from opendirector.domain.projects import ProjectError
-from opendirector.integrations.chat_completions import gateway_chat_payload
+from opendirector.integrations.chat_completions import (
+    CHAT_MAX_TOKENS,
+    gateway_chat_payload,
+    gateway_output_limit,
+    gateway_wait_seconds,
+    token_limit_field,
+)
 from opendirector.integrations.http_settings import (
     MODEL_HTTP_HOOKS,
     MODEL_JOB_CONTEXT,
@@ -21,6 +27,8 @@ from opendirector.integrations.http_settings import (
 
 logger = logging.getLogger(__name__)
 MAX_JSON_USAGE_BYTES = 2 * 1024 * 1024
+# An endpoint that refuses a request as invalid has already judged its parameters.
+REFUSED_REQUEST_STATUSES = frozenset({400, 422})
 
 
 def _token_count(value: object) -> int | None:
@@ -114,10 +122,17 @@ class ModelGateway:
 
     def __init__(self, config: dict, thinking: str, token: str, project_id: str,
                  turn_id: str, transport: httpx.AsyncBaseTransport | None = None,
-                 *, trace_path: Path | None = None):
+                 *, trace_path: Path | None = None, ceiling: int | None = None,
+                 refused_budgets: set[tuple[str, str]] | None = None):
         self.config, self.thinking, self.token = config, thinking, token
         self.project_id, self.turn_id, self.transport = project_id, turn_id, transport
         self.trace_path = trace_path
+        # Largest output budget the selected route declares it accepts; None when undeclared.
+        self.ceiling = ceiling
+        # Endpoints that already refused a budget above the admitted one. The runtime
+        # shares the set across turns, so each endpoint pays for that refusal once.
+        self.refused_budgets = refused_budgets
+        self.budget_key = (str(config.get('url') or ''), str(config.get('modelId') or ''))
         self.active: set[asyncio.Task] = set()
         self.closed = False
         self._summary_written = False
@@ -206,6 +221,46 @@ class ModelGateway:
         self.active.add(task)
         task.add_done_callback(self.active.discard)
 
+    def _ceiling(self) -> int | None:
+        """The declared maximum, or the admitted budget after this endpoint refused more."""
+        if self.refused_budgets is not None and self.budget_key in self.refused_budgets:
+            return CHAT_MAX_TOKENS
+        return self.ceiling
+
+    def _wait_seconds(self) -> float:
+        """Time allowed for one request. It follows the output budget asked for."""
+        return gateway_wait_seconds(self.config, self.thinking, self._ceiling())
+
+    @asynccontextmanager
+    async def _upstream(
+        self, client: httpx.AsyncClient, url: str, payload: dict, request_id: str
+    ):
+        """Relay one upstream response, retrying a refused output budget once.
+
+        No endpoint declares in advance which output budget it accepts. When a
+        budget above the admitted one is refused as an invalid request, send
+        the same request with the admitted budget rather than fail the turn.
+        """
+        field = token_limit_field(self.config)
+        _, admitted = gateway_output_limit(self.config, self.thinking)
+        headers = auth_headers(self.config)
+        for attempt in range(2):
+            if attempt:
+                payload[field] = admitted
+                if self.refused_budgets is not None:
+                    self.refused_budgets.add(self.budget_key)
+                self.trace("model.budget_retried", request_id, status=refused, budget=admitted)
+            async with client.stream("POST", url, headers=headers, json=payload) as response:
+                if (
+                    not attempt
+                    and response.status_code in REFUSED_REQUEST_STATUSES
+                    and int(payload[field]) > admitted
+                ):
+                    refused = response.status_code
+                    continue
+                yield response
+                return
+
     async def request(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
@@ -215,7 +270,7 @@ class ModelGateway:
         forwarded_bytes = 0
         context = MODEL_JOB_CONTEXT.set((self.project_id, self.turn_id))
         try:
-            async with asyncio.timeout(180):
+            async with asyncio.timeout(self._wait_seconds()):
                 request = await reader.readuntil(b"\r\n\r\n")
                 lines = request.decode("ascii").split("\r\n")
                 headers = {
@@ -245,7 +300,9 @@ class ModelGateway:
                 payload.pop("max_tokens", None)
                 payload.pop("max_completion_tokens", None)
                 payload.update(
-                    gateway_chat_payload(self.config, payload["messages"], self.thinking)
+                    gateway_chat_payload(
+                        self.config, payload["messages"], self.thinking, ceiling=self._ceiling()
+                    )
                 )
                 payload["model"] = self.config["modelId"]
                 url = self.config["url"].rstrip("/") + "/chat/completions"
@@ -260,12 +317,7 @@ class ModelGateway:
                     trust_env=trust_environment(url, config=self.config),
                     timeout=httpx.Timeout(120, connect=15),
                 ) as client:
-                    async with client.stream(
-                        "POST",
-                        url,
-                        headers=auth_headers(self.config),
-                        json=payload,
-                    ) as response:
+                    async with self._upstream(client, url, payload, request_id) as response:
                         response_status = response.status_code
                         self.trace(
                             "model.response", request_id,

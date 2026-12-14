@@ -12,6 +12,7 @@ from opendirector.application.providers.model_availability import ModelAvailabil
 from opendirector.infrastructure.local_projects import LocalProjects
 from opendirector.infrastructure.model_configs import ModelConfigs
 from opendirector.integrations.capability_probe import CapabilityProbe
+from opendirector.integrations.chat_completions import GATEWAY_MAX_TOKENS
 from opendirector_api import agent
 from opendirector_api.main import create_app
 from test_model_availability import document, NOW
@@ -32,6 +33,9 @@ def test_assistant_parameters_at_admission_and_gateway(tmp_path, monkeypatch, lo
     queries, checked, posts, turns = [], [], [], []
     state = {'maximum': 8192 if scenario in {'boundary', 'changed', 'narrowed'} else
              8193 if scenario == 'above' else 1024}
+    # Budget the gateway posts: reasoning room, narrowed to a current declared maximum.
+    # An expired declaration narrows nothing.
+    posted = {'boundary': 8192, 'above': 8193}
 
     def discover(request):
         queries.append(request)
@@ -61,7 +65,8 @@ def test_assistant_parameters_at_admission_and_gateway(tmp_path, monkeypatch, lo
             yield {'type': 'delta', 'text': 'Native fixture response'}
             return
         gateway = ModelGateway(context.config, context.thinking, 'fixture-token',
-                               str(context.project_id), str(context.turn_id), httpx.MockTransport(respond))
+                               str(context.project_id), str(context.turn_id), httpx.MockTransport(respond),
+                               ceiling=self.adapter.output_ceiling(context.config))
         server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
         try:
             port = server.sockets[0].getsockname()[1]
@@ -116,7 +121,7 @@ def test_assistant_parameters_at_admission_and_gateway(tmp_path, monkeypatch, lo
             assert messages[0]['text'] == 'Keep this prompt'
             assert messages[-1]['status'] == 'complete'
             if scenario != 'native':
-                assert len(posts) == 1 and posts[0]['max_tokens'] == 8192
+                assert len(posts) == 1 and posts[0]['max_tokens'] == posted.get(scenario, GATEWAY_MAX_TOKENS)
         if scenario == 'native':
             assert not queries and not checked and not posts
         else:
