@@ -233,11 +233,11 @@ class ModelGateway:
     ):
         """Relay one upstream response, retrying a refused output budget once.
 
-        No endpoint declares in advance which output budget it accepts. When a
-        budget above the admitted one is refused as an invalid request, send
-        the same request with the admitted budget rather than fail the turn.
-        The endpoint is remembered only when that retry is accepted: a refusal
-        that persists at the admitted budget was never about the budget.
+        An endpoint that declares no limit can still refuse a budget above the
+        admitted one as an invalid request. Send the same request with the
+        admitted budget rather than fail the turn, and remember the endpoint
+        only when that retry is accepted: a refusal that persists at the
+        admitted budget was never about the budget.
         """
         field = token_limit_field(self.config)
         _, admitted = gateway_output_limit(self.config, self.thinking)
