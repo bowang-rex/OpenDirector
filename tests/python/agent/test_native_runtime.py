@@ -1012,10 +1012,12 @@ def test_opencode_length_finish_is_judged_per_step():
     with pytest.raises(ProjectError) as caught:
         native.opencode_events(finish, state)
     assert caught.value.code == 'agent_output_limit'
-    for visible in ({'type': 'tool_use', 'part': {'type': 'tool', 'state': {'status': 'completed'}}},
-                    {'type': 'text', 'part': {'text': 'visible text'}}):
+    for visible, deltas in (
+        ({'type': 'tool_use', 'part': {'type': 'tool', 'state': {'status': 'completed'}}}, []),
+        ({'type': 'text', 'part': {'text': 'visible text'}}, [{'type': 'delta', 'text': 'visible text'}]),
+    ):
         native.opencode_events(start, state)
-        assert native.opencode_events(visible, state) in ([], [{'type': 'delta', 'text': 'visible text'}])
+        assert native.opencode_events(visible, state) == deltas
         assert native.opencode_events(finish, state) == []
     native.opencode_events(start, state)
     assert native.opencode_events({'type': 'text', 'part': {'text': '  '}}, state) == [{'type': 'delta', 'text': '  '}]
