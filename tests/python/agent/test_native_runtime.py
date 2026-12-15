@@ -1039,6 +1039,38 @@ def test_opencode_output_limit_error_is_localized_in_english():
     assert '未能生成回复' not in english
 
 
+@pytest.mark.parametrize('locale, expected', [
+    ('en-US', 'The model reached its output length limit without generating a reply. Lower the thinking level '
+              'or switch to another model, then retry.'),
+    ('zh-CN', '模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。'),
+])
+def test_assistant_turn_stores_the_opencode_output_limit_in_the_requested_language(tmp_path, monkeypatch, locale,
+                                                                                    expected):
+    local = LocalProjects(tmp_path)
+    config = ModelConfigs(tmp_path).save('agent', 'http://localhost:9999/v1', 'test', '', auth_mode='none')
+    script = tmp_path / 'length_only.py'
+    script.write_text(_opencode_script(
+        {'type': 'step_start', 'part': {'type': 'step-start'}},
+        {'type': 'step_finish', 'part': {'type': 'step-finish', 'reason': 'length',
+                                         'tokens': {'output': 0, 'reasoning': 8192}}}))
+    monkeypatch.setattr(native, 'command', lambda *args, **kwargs:
+        ([sys.executable, str(script), '--'], dict(os.environ)))
+    async def no_skills(*args):
+        return []
+    monkeypatch.setattr('opendirector_api.agent.skills', no_skills)
+    headers = {'X-OpenDirector-Request': '1', 'X-OpenDirector-Session': str(uuid4()), 'Accept-Language': locale}
+    with TestClient(create_app(local), headers=headers) as client:
+        path = project(client)
+        turn = {'id': str(uuid4()), 'runtime': 'opencode', 'modelId': config['id'], 'text': 'Keep this prompt'}
+        response = client.post(path + '/assistant/turns', json=turn)
+        assert response.status_code == 200, response.text
+        events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
+        message = events[-1]['conversation']['messages'][-1]
+        assert (message['status'], message['errorCode'], message['error']) == ('interrupted', 'agent_output_limit', expected)
+        stored = client.get(path + '/assistant').json()['messages'][-1]
+        assert (stored['status'], stored['errorCode'], stored['error']) == ('interrupted', 'agent_output_limit', expected)
+
+
 def test_plain_cli_output_without_events_reports_the_line(tmp_path, monkeypatch):
     with pytest.raises(ProjectError) as caught:
         _plain_line_run(tmp_path, monkeypatch,
