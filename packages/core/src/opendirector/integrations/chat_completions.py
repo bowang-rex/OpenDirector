@@ -16,9 +16,6 @@ from opendirector.integrations.generation_errors import checked, provider_failur
 logger = logging.getLogger(__name__)
 
 CHAT_MAX_TOKENS = 8192
-# Reasoning tokens are drawn from the same output budget as text and tool
-# calls. At CHAT_MAX_TOKENS a reasoning model can spend the whole budget on
-# reasoning and end its step with neither, so the gateway asks for more room.
 GATEWAY_MAX_TOKENS = 32768
 DEEPSEEK_THINKING_HEADROOM = {
     "low": 16384,
@@ -238,7 +235,6 @@ def admission_max_tokens(config: dict, thinking: str | None = None) -> int:
     return gateway_max_tokens(config, thinking, CHAT_MAX_TOKENS)
 
 
-# Seconds the gateway waits for one request at the admitted output budget.
 GATEWAY_WAIT_SECONDS = 180
 
 

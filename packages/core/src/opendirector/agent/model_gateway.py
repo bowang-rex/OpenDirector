@@ -27,7 +27,6 @@ from opendirector.integrations.http_settings import (
 
 logger = logging.getLogger(__name__)
 MAX_JSON_USAGE_BYTES = 2 * 1024 * 1024
-# An endpoint that refuses a request as invalid has already judged its parameters.
 REFUSED_REQUEST_STATUSES = frozenset({400, 422})
 
 
@@ -127,10 +126,7 @@ class ModelGateway:
         self.config, self.thinking, self.token = config, thinking, token
         self.project_id, self.turn_id, self.transport = project_id, turn_id, transport
         self.trace_path = trace_path
-        # Largest output budget the selected route declares it accepts; None when undeclared.
         self.ceiling = ceiling
-        # Endpoints that already refused a budget above the admitted one. The runtime
-        # shares the set across turns, so each endpoint pays for that refusal once.
         self.refused_budgets = refused_budgets
         self.budget_key = (str(config.get('url') or ''), str(config.get('modelId') or ''))
         self.active: set[asyncio.Task] = set()

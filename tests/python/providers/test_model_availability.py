@@ -84,12 +84,10 @@ def test_declared_output_limit_reads_only_the_chat_route(service):
     configs, saved, state, availability = service
     route = state['document']['models'][0]['operations']['chat']['profiles'][0]['routes'][0]
     availability.refresh([saved['id']])
-    # Without a declared parameter the gateway keeps its own output budget.
     assert availability.declared_output_limit(private(configs, saved)) is None
     route['request'] = {'parameters': {'max_tokens': {'type': 'integer', 'maximum': 16384}}}
     availability.refresh([saved['id']], manual=True)
     assert availability.declared_output_limit(private(configs, saved)) == 16384
-    # A refused parameter is not a ceiling; admission rejects the request that carries it.
     route['request'] = {'parameters': {'max_tokens': {'support': 'unsupported'}}}
     availability.refresh([saved['id']], manual=True)
     assert availability.declared_output_limit(private(configs, saved)) is None

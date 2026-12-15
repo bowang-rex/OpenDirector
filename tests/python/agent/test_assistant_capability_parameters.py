@@ -33,8 +33,6 @@ def test_assistant_parameters_at_admission_and_gateway(tmp_path, monkeypatch, lo
     queries, checked, posts, turns = [], [], [], []
     state = {'maximum': 8192 if scenario in {'boundary', 'changed', 'narrowed'} else
              8193 if scenario == 'above' else 1024}
-    # Budget the gateway posts: reasoning room, narrowed to a current declared maximum.
-    # An expired declaration narrows nothing.
     posted = {'boundary': 8192, 'above': 8193}
 
     def discover(request):

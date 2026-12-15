@@ -195,7 +195,6 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
     from opendirector_api.agent import _assistant_request
 
     seen_payloads = []
-    # (config, thinking, incoming limits, (forwarded field, budget), budget admission checks)
     cases = [
         ({'id': 'c1', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'auto', {'max_tokens': 4096}, ('max_completion_tokens', 32768), 32768),
         ({'id': 'c2', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 65536), 65536),
@@ -206,7 +205,6 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
         ({'id': 'c7', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 57344), 57344),
         ({'id': 'c8', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 65536), 65536),
         ({'id': 'c9', 'kind': 'agent', 'modelId': 'qwen-plus', 'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'apiKey': 'sk-q'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 8192), 8192),
-        # An endpoint without provider-specific handling gets room for reasoning tokens.
         ({'id': 'c10', 'kind': 'agent', 'modelId': 'deepseek-r1-distill-7b', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_tokens', GATEWAY_MAX_TOKENS), 8192),
         ({'id': 'c11', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_completion_tokens', GATEWAY_MAX_TOKENS), 8192),
     ]
@@ -264,7 +262,6 @@ def test_motion_max_tokens_preserves_self_hosted_and_openai_ceilings():
 
     assert _motion_max_tokens(openai_legacy, 'auto') == 32768
     assert _motion_max_tokens(openai_legacy, 'high') == 65536
-    # A host with provider-specific handling keeps the budget it had.
     assert gateway_max_tokens(openai_legacy, 'high') == CHAT_MAX_TOKENS
 
 
@@ -279,12 +276,10 @@ def test_gateway_budget_follows_the_declared_ceiling_and_the_admitted_floor():
     self_hosted = {'url': 'http://localhost:8000/v1', 'modelId': 'reasoning-model', 'apiKey': ''}
 
     assert gateway_max_tokens(self_hosted) == GATEWAY_MAX_TOKENS
-    # A declared maximum narrows the budget, and a smaller one never undercuts admission.
     assert gateway_max_tokens(self_hosted, ceiling=16384) == 16384
     assert gateway_max_tokens(self_hosted, ceiling=8192) == CHAT_MAX_TOKENS
     assert gateway_max_tokens(self_hosted, ceiling=1024) == CHAT_MAX_TOKENS
     assert gateway_chat_payload(self_hosted, [], ceiling=16384)['max_tokens'] == 16384
-    # A known host ignores the ceiling: its budget does not depend on discovery.
     known = {'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'modelId': 'qwen-plus'}
     assert gateway_max_tokens(known, ceiling=65536) == CHAT_MAX_TOKENS
 
@@ -297,12 +292,9 @@ def test_gateway_wait_follows_the_output_budget():
     )
 
     self_hosted = {'url': 'http://localhost:8000/v1', 'modelId': 'reasoning-model', 'apiKey': ''}
-    # The wait keeps the rate the original 180 s for 8192 tokens implied.
     assert gateway_wait_seconds(self_hosted) == 720
     assert gateway_wait_seconds(self_hosted, ceiling=16384) == 360
     assert gateway_wait_seconds(self_hosted, ceiling=8192) == 180
-    # A host with provider-specific handling also asks for more than the
-    # admitted budget, and keeps the wait it had.
     known = {'url': 'https://api.openai.com/v1', 'modelId': 'gpt-5'}
     assert gateway_max_tokens(known) > CHAT_MAX_TOKENS
     assert gateway_wait_seconds(known) == 180
@@ -322,7 +314,6 @@ def test_refused_output_budget_is_retried_once_and_remembered(tmp_path):
         refused = set()
         gateway = ModelGateway({'modelId': 'small-context', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
                                'local-token', 'project', 'turn', httpx.MockTransport(handler), refused_budgets=refused)
-        # Asking for room means waiting longer for it.
         assert gateway._wait_seconds() == 720
         server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
         try:
@@ -336,9 +327,7 @@ def test_refused_output_budget_is_retried_once_and_remembered(tmp_path):
             await server.wait_closed()
             await asyncio.gather(*list(gateway.active))
         assert refused == {('http://localhost:8000/v1', 'small-context')}
-        # The first turn pays for the refusal once; the next turn starts at the admitted budget.
         assert sent == [32768, 8192, 8192]
-        # The wait follows: the admitted budget gets the original wait.
         assert gateway._wait_seconds() == 180
 
     asyncio.run(run())
@@ -352,8 +341,6 @@ def test_refusal_at_or_below_the_admitted_budget_is_relayed_without_retry(tmp_pa
         return httpx.Response(400, json={'error': 'bad request'})
 
     async def run():
-        # The declared maximum already keeps the budget at the admitted value, so a
-        # refusal cannot be about the budget and must reach the caller as it is.
         gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://provider.invalid', 'authMode': 'none'},
                                'auto', 'local-token', 'project', 'turn', httpx.MockTransport(handler), ceiling=8192)
         server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
@@ -376,8 +363,6 @@ def test_refusal_that_persists_at_the_admitted_budget_is_not_remembered(tmp_path
     sent = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        # The request is invalid for a reason other than its budget, so both
-        # budgets are refused.
         sent.append(json.loads(request.content)['max_tokens'])
         return httpx.Response(422, json={'detail': 'messages: unsupported content type'})
 
@@ -399,8 +384,6 @@ def test_refusal_that_persists_at_the_admitted_budget_is_not_remembered(tmp_path
             await server.wait_closed()
             await asyncio.gather(*list(gateway.active))
         assert sent == [32768, 8192]
-        # A refusal that the smaller budget did not clear says nothing about the budget:
-        # the next turn asks for room again instead of losing it for the life of the process.
         assert refused == set()
         assert gateway._wait_seconds() == 720
         assert [record['event'] for record in records(tmp_path)] == [
@@ -441,7 +424,6 @@ def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
                 headers={'content-type': 'application/json'},
                 stream=Stream([b'{"error":"bad request"}']),
             ),
-            # The refusal above is retried once at the admitted output budget.
             httpx.Response(
                 400,
                 headers={'content-type': 'application/json'},
