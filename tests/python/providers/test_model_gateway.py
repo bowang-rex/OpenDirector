@@ -238,6 +238,22 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
         assert _assistant_request(cfg, thinking).parameters == ((field, admitted),)
 
 
+def test_gateway_budget_keeps_listed_hosts_and_asks_for_more_everywhere_else():
+    from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, GATEWAY_MAX_TOKENS, gateway_max_tokens
+
+    def config(url):
+        return {'kind': 'agent', 'modelId': 'model', 'url': url, 'apiKey': 'k'}
+
+    for url in ('https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://open.bigmodel.cn/api/paas/v4',
+                'https://api.moonshot.cn/v1'):
+        assert gateway_max_tokens(config(url)) == CHAT_MAX_TOKENS
+    for url in ('https://dashscope-intl.aliyuncs.com/compatible-mode/v1', 'https://api.minimax.io/v1',
+                'http://localhost:8000/v1'):
+        assert gateway_max_tokens(config(url)) == GATEWAY_MAX_TOKENS
+        assert gateway_max_tokens(config(url), ceiling=16384) == 16384
+        assert gateway_max_tokens(config(url), ceiling=4096) == CHAT_MAX_TOKENS
+
+
 def test_motion_max_tokens_preserves_self_hosted_and_openai_ceilings():
     from opendirector.application.motion.motion_generation import _motion_max_tokens
     from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, GATEWAY_MAX_TOKENS, gateway_max_tokens
