@@ -386,9 +386,12 @@ def test_refusal_that_persists_at_the_admitted_budget_is_not_remembered(tmp_path
         assert sent == [32768, 8192]
         assert refused == set()
         assert gateway._wait_seconds() == 720
-        assert [record['event'] for record in records(tmp_path)] == [
-            'model.request', 'model.response', 'model.budget_retried', 'model.response',
-            'model.completed']
+        traced = records(tmp_path)
+        assert [record['event'] for record in traced] == [
+            'model.request', 'model.budget_retried', 'model.response', 'model.completed']
+        assert (traced[1]['status'], traced[1]['budget']) == (422, 8192)
+
+    asyncio.run(run())
 
 
 def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
