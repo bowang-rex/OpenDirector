@@ -240,6 +240,8 @@ class ModelGateway:
         No endpoint declares in advance which output budget it accepts. When a
         budget above the admitted one is refused as an invalid request, send
         the same request with the admitted budget rather than fail the turn.
+        The endpoint is remembered only when that retry is accepted: a refusal
+        that persists at the admitted budget was never about the budget.
         """
         field = token_limit_field(self.config)
         _, admitted = gateway_output_limit(self.config, self.thinking)
@@ -247,8 +249,6 @@ class ModelGateway:
         for attempt in range(2):
             if attempt:
                 payload[field] = admitted
-                if self.refused_budgets is not None:
-                    self.refused_budgets.add(self.budget_key)
                 self.trace("model.budget_retried", request_id, status=refused, budget=admitted)
             async with client.stream("POST", url, headers=headers, json=payload) as response:
                 if (
@@ -258,6 +258,12 @@ class ModelGateway:
                 ):
                     refused = response.status_code
                     continue
+                if (
+                    attempt
+                    and 200 <= response.status_code < 300
+                    and self.refused_budgets is not None
+                ):
+                    self.refused_budgets.add(self.budget_key)
                 yield response
                 return
 

@@ -372,6 +372,42 @@ def test_refusal_at_or_below_the_admitted_budget_is_relayed_without_retry(tmp_pa
     asyncio.run(run())
 
 
+def test_refusal_that_persists_at_the_admitted_budget_is_not_remembered(tmp_path):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        # The request is invalid for a reason other than its budget, so both
+        # budgets are refused.
+        sent.append(json.loads(request.content)['max_tokens'])
+        return httpx.Response(422, json={'detail': 'messages: unsupported content type'})
+
+    async def run():
+        refused = set()
+        trace = tmp_path / 'model.jsonl'
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler),
+                               trace_path=trace, refused_budgets=refused)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                async with request(client, url) as response:
+                    assert response.status_code == 422
+                    await response.aread()
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [32768, 8192]
+        # A refusal that the smaller budget did not clear says nothing about the budget:
+        # the next turn asks for room again instead of losing it for the life of the process.
+        assert refused == set()
+        assert gateway._wait_seconds() == 720
+        assert [record['event'] for record in records(tmp_path)] == [
+            'model.request', 'model.response', 'model.budget_retried', 'model.response',
+            'model.completed']
+
+
 def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
     async def run():
         responses = iter([
