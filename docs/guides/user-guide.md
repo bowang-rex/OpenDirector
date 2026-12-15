@@ -66,9 +66,7 @@ Kimi assistant chat is billed in two separate ways, each with its own key and ba
 
 For Qwen assistant chat, choose **Alibaba Cloud Model Studio (Beijing)** and enter a Beijing API key. The preset selects `qwen3.8-max`. You can keep the shared Beijing URL or enter your Beijing workspace's OpenAI-compatible Base URL ending in `/compatible-mode/v1`. [Alibaba Cloud endpoint guide](https://help.aliyun.com/en/model-studio/compatibility-of-openai-with-dashscope)
 
-For a self-hosted chat service, allow at least 8192 tokens of context: the
-application sends `max_tokens: 8192`, so a smaller `--max-model-len` (for
-example vLLM's 4096 default) rejects every request with HTTP 400.
+For a self-hosted chat service, allow at least 8192 tokens of output budget: admission requires that much, so a smaller `--max-model-len` (for example vLLM's 4096 default) still makes every request fail with HTTP 400. The assistant gateway first asks such a service for up to 32768 output tokens, or the maximum the service declares, so that a reasoning model has room for both its reasoning and its reply. When the service answers the larger budget with HTTP 400 or 422, the application sends the same request again with `max_tokens: 8192` and keeps that budget for the service until the application restarts. To give reasoning models the full budget, allow 32768 output tokens in addition to the prompt.
 
 For vLLM-Omni video connections, enter fractional seconds directly, for example `6.583333`. The CLI accepts `opendirector video create --duration 6.583333` together with the other required options. Read `opendirector video create --help` and `opendirector model list` first; `inputRules.fractionalDuration` identifies support, and each output's duration list defines the allowed range. H3 can align output to its supported frame count, so inspect the actual result duration before assembling segments.
 
