@@ -18,7 +18,7 @@ from opendirector.agent.model_gateway import ModelGateway
 from opendirector.domain.projects import ProjectError
 from opendirector.infrastructure.local_projects import LocalProjects
 from opendirector.infrastructure.model_configs import ModelConfigs
-from opendirector.integrations.chat_completions import ChatCompletions
+from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, GATEWAY_MAX_TOKENS, ChatCompletions
 from opendirector_api.main import create_app
 
 
@@ -99,13 +99,14 @@ def test_real_pi_uses_gateway(tmp_path, scenario):
             return [json.loads(line) for line in stdout.splitlines()]
 
     events = asyncio.run(run())
-    assert len(posts) == (2 if scenario == 'vision' else 1)
+    assert [json.loads(post.content)['max_tokens'] for post in posts] == {
+        'text': [GATEWAY_MAX_TOKENS], 'vision': [GATEWAY_MAX_TOKENS] * 2,
+        'rejected': [GATEWAY_MAX_TOKENS, CHAT_MAX_TOKENS]}[scenario]
     post = posts[-1]
     assert post.url == 'https://model.test/v1/chat/completions'
     assert post.headers['authorization'] == 'Bearer provider-secret'
     payload = json.loads(post.content)
     assert payload['model'] == config['modelId']
-    assert payload['max_tokens'] == 8192
     assert 'store' not in payload
     if scenario == 'vision':
         assert payload['reasoning_effort'] == 'low'
