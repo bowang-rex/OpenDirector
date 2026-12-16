@@ -1,0 +1,16 @@
+{
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ],
+  "opencodeEvents": [
+    {
+      "type": "step_start",
+      "reason": null
+    },
+    {
+      "type": "step_finish",
+      "reason": "length"
+    }
+  ]
+}

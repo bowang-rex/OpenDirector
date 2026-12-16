@@ -1,0 +1,2 @@
+{"seq": 1, "mode": "refuses-larger-budget", "method": "POST", "path": "/v1/chat/completions", "model": "output-budget-fixture", "stream": true, "maxTokens": 32768, "messageCount": 2, "toolCount": 3, "status": 400, "finishReason": null}
+{"seq": 2, "mode": "refuses-larger-budget", "method": "POST", "path": "/v1/chat/completions", "model": "output-budget-fixture", "stream": true, "maxTokens": 8192, "messageCount": 2, "toolCount": 3, "status": 200, "finishReason": "stop"}

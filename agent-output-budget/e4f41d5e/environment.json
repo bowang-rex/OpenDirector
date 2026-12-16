@@ -1,0 +1,11 @@
+{
+  "label": "e4f41d5e",
+  "commit": "e4f41d5e1621119878283306f69ad31ada3fb16e",
+  "treeClean": true,
+  "opencode": {
+    "version": "1.19.5",
+    "pinned": "1.19.5"
+  },
+  "node": "v22.24.0",
+  "platform": "linux/arm64"
+}

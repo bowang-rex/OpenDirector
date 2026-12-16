@@ -1,0 +1,30 @@
+{
+  "locale": "en-US",
+  "capturedAt": "2026-12-16T04:42:25.031Z",
+  "browser": "Chromium 156.0.8078.4",
+  "projectId": "42f45f82-3303-4588-a0a6-3287f8d49509",
+  "model": {
+    "id": "0cbc03fe-b489-4b55-b5b9-a73a56420aa2",
+    "modelId": "output-budget-fixture",
+    "connectionType": "self_hosted",
+    "protocol": "openai"
+  },
+  "engine": {
+    "id": "default",
+    "status": "ready",
+    "version": null
+  },
+  "conversationId": "04b75d3b-eb69-59f5-9703-3271782491ff",
+  "turnRequests": 8,
+  "reply": {
+    "role": "assistant",
+    "status": "complete",
+    "errorCode": null,
+    "error": null,
+    "text": "Here is a plan for the product video:\n\n1. Open on the product in use, three seconds.\n2. Show the two details that set it apart.\n3. Close on the call to action.\n",
+    "runtime": "default",
+    "durationMs": 10201,
+    "turnId": "72d5625e-cd18-551a-977c-3ba07541c5d3"
+  },
+  "messageCount": 2
+}

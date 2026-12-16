@@ -1,0 +1,187 @@
+# Assistant output budget: captures on the base and the head commit
+
+Screenshots and request logs for the change that gives the assistant's model
+requests room for reasoning tokens and reports an exhausted budget. The change
+is the 12 commits between `e4f41d5e` and `746c16f9` on `feat/agent-issue-3`.
+Each capture sends one message from the assistant panel of the web app and
+keeps three views of the same turn: what the user saw, what the API stored for
+the turn and what the model service received.
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `capture.sh` | Starts Vite, an isolated creation API and the model double, then runs one capture per mode and interface language. |
+| `capture.mjs` | Drives the page for one capture and writes the screenshot and the JSON receipts. |
+| `mock_model_server.py` | OpenAI-compatible `/v1/chat/completions` service with three modes. It logs the output budget of every request and the reason the answer ended with. |
+| `<label>/environment.json` | Commit, OpenCode version, Node version and platform of the captures under that label. It records no path, host name or user name. |
+| `<label>/<mode>/assistant-<locale>.png` | Full page, 2880 x 1800. |
+| `<label>/<mode>/assistant-panel-<locale>.png` | Assistant panel only, 904 x 1616. |
+| `<label>/<mode>/reply-<locale>.json` | The stored assistant message: status, error code, error text, reply text and duration. Also the number of turn requests the capture needed and the browser version. |
+| `<label>/<mode>/requests-<locale>.jsonl` | The model double's log, one line per request: `maxTokens`, HTTP status and `finishReason`. |
+| `<label>/<mode>/gateway-trace-<locale>.json` | Trace events of the app's model gateway for the run, without message content: `model.request` with the budget sent, `model.budget_retried` and `model.response`. |
+| `<label>/<mode>/console-<locale>.json` | Console errors of the page and the event types the OpenCode program printed for the turn. |
+
+`<label>` is the short commit of the checkout the capture ran on, `<mode>` is
+one of the three modes below and `<locale>` is `zh-CN` or `en-US`.
+
+## The three modes of the model double
+
+The model double decides by the `max_tokens` of the request. Every answer
+starts with a reasoning part. An answer with text ends with
+`finish_reason: "stop"`, an answer with reasoning only ends with
+`finish_reason: "length"`.
+
+| Mode | `max_tokens` up to 8192 | `max_tokens` above 8192 |
+| --- | --- | --- |
+| `budget-sensitive` | reasoning only, ends with `length` | reasoning, then a text reply, ends with `stop` |
+| `always-exhausts` | reasoning only, ends with `length` | reasoning only, ends with `length` |
+| `refuses-larger-budget` | text reply, ends with `stop` | HTTP 400 |
+
+`budget-sensitive` stands for the behaviour the bug report describes on a
+self-hosted endpoint: the reasoning used up a budget of 8192 and a budget of
+32768 was enough for a reply. The other two modes are test conditions. Neither
+of them is a statement about a real model service.
+
+## What a capture runs through
+
+- **Page**: the web app of the checkout, served by Vite on 127.0.0.1 and
+  proxied to the isolated API.
+- **API**: `tests/browser/creation_server.py --empty-models` with its own
+  HOME and XDG directories. `--assistant-fixture` is not passed;
+  `capture.mjs` reads `/api/creation-test-health` at the start of every
+  capture and stops unless `isolated` is true and `assistantFixture` is false.
+- **Model configuration**: one agent model registered through the API as a
+  self-hosted OpenAI-compatible service with the model id
+  `output-budget-fixture`, pointing at the model double on 127.0.0.1. The key
+  is a fixed dummy value that the double never reads. The automatic capability
+  check is off.
+- **Runtime**: the OpenCode program from `node_modules/opencode-ai` of the
+  checkout, at the version `package.json` pins.
+- **Gateway**: the app's loopback model gateway inside the API process. It
+  relays the request to the model double and writes the trace events.
+- **Model service**: `mock_model_server.py` on 127.0.0.1, started fresh for
+  every capture, so each request log holds that capture alone.
+
+The message typed is `为一个产品视频规划分镜` in `zh-CN` and `Plan a short
+product video` in `en-US`.
+
+## How to capture
+
+Capture all three modes in both languages on the head commit, then the first
+mode in both languages on a second checkout at the base commit:
+
+```sh
+./capture.sh --checkout /path/to/OpenDirector --out /path/to/captures
+./capture.sh --checkout /path/to/OpenDirector-base --out /path/to/captures \
+    --mode budget-sensitive
+```
+
+The label defaults to the short commit of the checkout. Pass `--label`,
+`--mode`, `--locale` and `--video` to change what is captured;
+`--help` lists the arguments. `capture.mjs` stops when the output directory
+already holds the capture, so a new run needs a new `--out` or `--label`.
+
+Requirements:
+
+- A checkout at the commit to capture, with its npm dependencies installed.
+  Vite and, by default, `playwright-core` are taken from the checkout's
+  `node_modules`; another Playwright install can be passed with
+  `--playwright-module`. Chromium comes from Playwright's default lookup or
+  from `--chromium-path`.
+- `node_modules/opencode-ai` at the version `package.json` pins. When it is
+  missing, the script installs that version into its work directory and links
+  it into the checkout's `node_modules`.
+- Python 3 with the dependencies of the API, plus `git`, `curl` and Node.
+- Ports 8049 (API), 5279 (Vite) and 12345 (model double) free on 127.0.0.1.
+
+The committed captures ran with Node 22.24.0, Chromium 156.0.8078.4, OpenCode
+1.19.5 and Python 3.12 on Linux arm64.
+
+The script leaves its work directory
+`${TMPDIR:-/tmp}/opendirector-budget-evidence.XXXXXX` on the machine. It holds
+the process logs and the HOME and XDG directories of the API. It is not part
+of the evidence: the OpenCode program writes the host name into files there,
+so it must not be copied into this branch.
+
+## Results of the committed run
+
+The screenshots were taken on 2026-12-16 between 12:38 and 12:43 (UTC+8).
+Every turn has one step and no tool call.
+
+| Capture | Turn requests | Stored status | The panel shows | Requests at the model double |
+| --- | --- | --- | --- | --- |
+| `e4f41d5e` / `budget-sensitive` / `zh-CN` | 1 | `complete`, empty text | `已完成 · 8.6 s`, then `本次回复未生成内容。` | 8192, 200, `length` |
+| `e4f41d5e` / `budget-sensitive` / `en-US` | 2 | `complete`, empty text | `Completed · 8.6 s`, then `This reply produced no content.` | 8192, 200, `length` |
+| `746c16f9` / `budget-sensitive` / `zh-CN` | 4 | `complete` | `已完成 · 9.5 s` and a reply of three steps | 32768, 200, `stop` |
+| `746c16f9` / `budget-sensitive` / `en-US` | 6 | `complete` | `Completed · 9.4 s` and a reply of three steps | 32768, 200, `stop` |
+| `746c16f9` / `always-exhausts` / `zh-CN` | 3 | `interrupted`, `agent_output_limit` | `8.7 s` and the error `模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。` as a red line and as a toast | 32768, 200, `length` |
+| `746c16f9` / `always-exhausts` / `en-US` | 2 | `interrupted`, `agent_output_limit` | `8.6 s` and the error `The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.` as a red line and as a toast | 32768, 200, `length` |
+| `746c16f9` / `refuses-larger-budget` / `zh-CN` | 1 | `complete` | `已完成 · 9.6 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
+| `746c16f9` / `refuses-larger-budget` / `en-US` | 8 | `complete` | `Completed · 10.2 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
+
+The gateway trace of the two `refuses-larger-budget` captures holds
+`model.request` with `maxTokens: 32768`, then `model.budget_retried` with
+`status: 400` and `budget: 8192`, then `model.response` with `status: 200`
+under the same `requestId`.
+
+"Turn requests" counts the POSTs to `/assistant/turns` that the capture
+needed until one was accepted. The reason for a count above 1 is the next
+section.
+
+## A second defect that shows in the captures
+
+The API reads the skill catalog with `opencode debug skill --pure`. With
+OpenCode 1.19.5 on Linux, this command at times printed only the first 16384
+bytes of its output and still exited with status 0 when its standard output
+was a pipe. The API then answers 503 for `/assistant/skills` and rejects a
+turn with 503 and the code `operation_rejected`. With a file as standard
+output the output was complete in every run. The command shows the same
+behaviour outside the app, and it did so on the base and on the head commit
+alike, so it is not an effect of the change captured here. How often it
+happens depends on how fast the reader drains the pipe: in direct runs of the
+same command on the capturing machine, 7 of 8 runs were complete with the
+reading the API uses and 0 of 10 were complete with another reader.
+
+`capture.mjs` keeps this failure out of the result of a capture without
+hiding it:
+
+- The page's two requests that run the catalog command, the skill catalog
+  request and the runtime status request, are sent one at a time, and none is
+  sent while a turn request is pending.
+- A turn that the API still rejects with this 503 is sent again, at most 40
+  times. A rejected request leaves no message in the conversation. Any other
+  answer ends the capture with an error.
+- The number of turn requests is in `turnRequests` of
+  `reply-<locale>.json`, and each 503 is a console error in
+  `console-<locale>.json`. The committed run needed 1 to 8 turn requests per
+  capture and has no console error other than this 503.
+
+## What these captures show and what they do not
+
+- They show the behaviour of the web app built from the two commits, with the
+  API, the OpenCode program and the gateway of the same checkout, in both
+  interface languages.
+- The model service is the local double, not a real endpoint and not the
+  self-hosted endpoint of the bug report. The error in `always-exhausts` is
+  the error of a double that spends every budget on reasoning. It is not a
+  result measured on a real endpoint.
+- Every captured turn has one step and no tool call. The turns of the bug
+  report ran one to five steps with up to seven tool calls and ended with the
+  same `length` finish and no visible output.
+- The double answers within seconds, so the captures do not cover a request
+  that needs the longer gateway wait.
+- The desktop app shell and Windows are not part of the captures. The desktop
+  app loads the same web app.
+
+## How the committed captures were checked
+
+- All 16 PNG files were viewed: the 8 full pages and the 8 panel images. The
+  text areas of each full page, the title bar, the panel, the bottom left and
+  the bottom right, were also viewed at their original size in 32 crops.
+- No image shows a host name, a user name, a local path or a key. The project
+  is named `Output budget` with eight hexadecimal characters, and the model
+  is shown as `output-budget-fixture`.
+- The text files were searched for local paths, user names, host names and
+  keys: no match. Each PNG file holds only the `IHDR`, `IDAT` and `IEND`
+  chunks and carries no metadata and no trailing bytes.
