@@ -2,7 +2,7 @@
 
 Screenshots and request logs for the change that gives the assistant's model
 requests room for reasoning tokens and reports an exhausted budget. The change
-is the 12 commits between `7c0ee8fc` and `e57b9d07` on `feat/agent-issue-3`,
+consists of the 13 commits between `7c0ee8fc` and `d80c6512` on `feat/agent-issue-3`,
 rebased onto the default branch commit `7c0ee8fc`. The rebased branch also
 keeps the cancel-first turn teardown from #904, so the Stop captures and the
 gateway probes below measure that order on both the base and the head commit.
@@ -139,19 +139,19 @@ must not be copied into this branch.
 
 ## Results of the committed run
 
-The screenshots were taken on 2026-12-16 between 17:50 and 17:59 (UTC+8).
+The screenshots were taken on 2026-12-16 between 17:54 and 18:46 (UTC+8).
 Every turn has one step and no tool call.
 
 | Capture | Turn requests | Stored status | The panel shows | Requests at the model double |
 | --- | --- | --- | --- | --- |
 | `7c0ee8fc` / `budget-sensitive` / `zh-CN` | 1 | `complete`, empty text | `已完成 · 12.9 s`, then `本次回复未生成内容。` | 8192, 200, `length` |
 | `7c0ee8fc` / `budget-sensitive` / `en-US` | 1 | `complete`, empty text | `Completed · 12.9 s`, then `This reply produced no content.` | 8192, 200, `length` |
-| `e57b9d07` / `budget-sensitive` / `zh-CN` | 1 | `complete` | `已完成 · 15.2 s` and a reply of three steps | 32768, 200, `stop` |
-| `e57b9d07` / `budget-sensitive` / `en-US` | 1 | `complete` | `Completed · 14.4 s` and a reply of three steps | 32768, 200, `stop` |
-| `e57b9d07` / `always-exhausts` / `zh-CN` | 1 | `interrupted`, `agent_output_limit` | `13.2 s` and the error `模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。` as a red line and as a toast | 32768, 200, `length` |
-| `e57b9d07` / `always-exhausts` / `en-US` | 1 | `interrupted`, `agent_output_limit` | `13.3 s` and the error `The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.` as a red line and as a toast | 32768, 200, `length` |
-| `e57b9d07` / `refuses-larger-budget` / `zh-CN` | 1 | `complete` | `已完成 · 14.9 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
-| `e57b9d07` / `refuses-larger-budget` / `en-US` | 1 | `complete` | `Completed · 15.5 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
+| `d80c6512` / `budget-sensitive` / `zh-CN` | 1 | `complete` | `已完成 · 13.3 s` and a reply of three steps | 32768, 200, `stop` |
+| `d80c6512` / `budget-sensitive` / `en-US` | 1 | `complete` | `Completed · 14.2 s` and a reply of three steps | 32768, 200, `stop` |
+| `d80c6512` / `always-exhausts` / `zh-CN` | 1 | `interrupted`, `agent_output_limit` | `11.7 s` and the error `模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。` as a red line and as a toast | 32768, 200, `length` |
+| `d80c6512` / `always-exhausts` / `en-US` | 1 | `interrupted`, `agent_output_limit` | `15.1 s` and the error `The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.` as a red line and as a toast | 32768, 200, `length` |
+| `d80c6512` / `refuses-larger-budget` / `zh-CN` | 1 | `complete` | `已完成 · 13.9 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
+| `d80c6512` / `refuses-larger-budget` / `en-US` | 1 | `complete` | `Completed · 14.6 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
 
 The gateway trace of the two `refuses-larger-budget` captures holds
 `model.request` with `maxTokens: 32768`, then `model.budget_retried` with
@@ -198,9 +198,10 @@ hiding it:
 
 The change also touches the gateway wait and the turn teardown. This section
 adds a page capture of "Stop", and a probe of the gateway for the read
-timeout and the end of its total wait. Both were measured on 2026-12-16
-between 17:57 and 18:07 (UTC+8). The code of the two commits was not changed
-for it.
+timeout and the end of its total wait. They were measured on 2026-12-16
+between 17:54 and 18:46 (UTC+8); the probes ran from 18:03 to 18:06 on the base
+commit and from 18:40 to 18:43 on the head commit. The code of the two commits
+was not changed for it.
 
 ### In the page: "Stop" during a pending model request
 
@@ -212,8 +213,8 @@ three seconds after the double received the request.
 | --- | --- | --- | --- | --- | --- |
 | `7c0ee8fc` / `slow-reasoning` / `zh-CN` | 8192 | HTTP 200, 0.23 s after the click | 0.24 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.1 s |
 | `7c0ee8fc` / `slow-reasoning` / `en-US` | 8192 | HTTP 200, 0.25 s after the click | 0.26 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.2 s |
-| `e57b9d07` / `slow-reasoning` / `zh-CN` | 32768 | HTTP 200, 0.25 s after the click | 0.25 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.5 s |
-| `e57b9d07` / `slow-reasoning` / `en-US` | 32768 | HTTP 200, 0.24 s after the click | 0.25 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 15.3 s |
+| `d80c6512` / `slow-reasoning` / `zh-CN` | 32768 | HTTP 200, 0.21 s after the click | 0.22 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 13.6 s |
+| `d80c6512` / `slow-reasoning` / `en-US` | 32768 | HTTP 200, 0.23 s after the click | 0.24 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 13.4 s |
 
 In all four captures Stop cut the model request: the request log of the double
 holds the request line and then a `clientClosedDuringStream` line, and the
@@ -231,11 +232,11 @@ the assistant starts it for one turn, in front of a second local double, and
 sends one request through it per probe. The gateway sent `max_tokens` 8192 on
 the base commit and 32768 on the head commit, as in the page captures.
 
-| Probe | `7c0ee8fc` | `e57b9d07` |
+| Probe | `7c0ee8fc` | `d80c6512` |
 | --- | --- | --- |
 | `teardown`: the double streams for 30 s; after 3 s the gateway is shut down in the order `native.py` of these two commits uses when a turn ends | `model.cancelled` after 3.0 s; the connection closed at once | the same: 3.0 s and at once |
 | `cancel`: the same double; after 3 s the running request is cancelled first | `model.cancelled` after 3.0 s; the connection closed at once | the same: 3.0 s and at once |
-| `silence`: the double sends its response headers and one chunk, then nothing | `model.error` with `ReadTimeout` after 120.3 s | the same |
+| `silence`: the double sends its response headers and one chunk, then nothing | `model.error` with `ReadTimeout` after 120.3 s | `model.error` with `ReadTimeout` after 120.3 s |
 | `wait`: the double streams reasoning for 200 s, then the answer | `model.error` with `TimeoutError` after 180.0 s, no reply | `model.completed` after 200.5 s with the reply |
 
 ### What the Stop and wait results mean
