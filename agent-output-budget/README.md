@@ -199,7 +199,7 @@ hiding it:
 The change also touches the gateway wait and the turn teardown. This section
 adds a page capture of "Stop", and a probe of the gateway for the read
 timeout and the end of its total wait. Both were measured on 2026-12-16
-between 17:57 and 18:08 (UTC+8). The code of the two commits was not changed
+between 17:57 and 18:07 (UTC+8). The code of the two commits was not changed
 for it.
 
 ### In the page: "Stop" during a pending model request
@@ -280,8 +280,8 @@ the desktop shell, was used for the captures.
 ## How the committed captures were checked
 
 - All 24 PNG files were viewed in two contact sheets (12 full pages and 12
-  assistant panels) and also checked with OCR: the 8 mode captures of the
-  first run and the 4 Stop captures, each with a full page and a panel image.
+  assistant panels) and also checked with OCR: the 8 mode captures and the 4 Stop
+  captures, each with a full page and a panel image.
   No image shows a host name, a user name, a local path or a key. The project
   is named `Output budget` with eight hexadecimal characters, and the model
   is shown as `output-budget-fixture`.
