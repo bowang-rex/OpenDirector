@@ -13,13 +13,13 @@ and sends one request through it for each probe:
     silence   The double sends its response headers and one chunk, then nothing.
     teardown  The double streams reasoning for --teardown-seconds. After 3 s the
               gateway is shut down in the order the assistant of the base and
-              the head commit (e4f41d5e, 746c16f9) uses when a turn ends: close
-              the listening socket, wait for its connections to drop, then
-              cancel the requests still running. The probe repeats the order of
-              these statements; it does not run the turn code of native.py.
-    cancel    The same double; after 3 s the running request is cancelled first,
-              the order the default branch uses (checked at cb9247a7 and
-              3ce8ee0c).
+              the head commit (7c0ee8fc, e57b9d07) uses when a turn ends: mark
+              it closed, close the listening socket, cancel the requests still
+              running, wait for them to finish, then wait for the listening
+              socket to close. The probe repeats the order of these statements;
+              it does not run the turn code of native.py.
+    cancel    The same double; after 3 s only the running request is cancelled
+              while the listener stays open.
 
 The label defaults to the checkout's HEAD commit. Results go to
 <out>/<label>/gateway-probe.json, with the gateway traces and the double's log
@@ -193,14 +193,15 @@ async def run_probe(base_url, out, name, kind):
             await asyncio.sleep(3)
             shutdown_at = time()
             gateway.closed = True
-            if name == "cancel":
-                await cancel_requests(gateway)
-            server.close()
-            await server.wait_closed()
-            connections_dropped_at = time()
             if name == "teardown":
+                server.close()
                 await cancel_requests(gateway)
-            gateway.close()
+                await server.wait_closed()
+                connections_dropped_at = time()
+                gateway.close()
+            else:
+                await cancel_requests(gateway)
+                connections_dropped_at = time()
             result = await asyncio.wait_for(task, 1200)
             result.update({
                 "connectionsDroppedAfterShutdownSeconds": round(connections_dropped_at - shutdown_at, 2),

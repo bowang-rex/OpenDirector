@@ -1,0 +1,37 @@
+{
+  "locale": "zh-CN",
+  "capturedAt": "2026-12-16T09:57:46.969Z",
+  "browser": "Chromium 156.0.8078.4",
+  "projectId": "9df663df-4258-43b8-8791-e5e4c54edb97",
+  "model": {
+    "id": "b01256a8-081f-4cbc-bd27-2c463fff82b1",
+    "modelId": "output-budget-fixture",
+    "connectionType": "self_hosted",
+    "protocol": "openai"
+  },
+  "engine": {
+    "id": "default",
+    "status": "ready",
+    "version": null
+  },
+  "conversationId": "26770bbe-c45e-5304-bd24-c4c8993193f1",
+  "turnRequests": 1,
+  "stop": {
+    "modelRequestAfterTurnAcceptedMs": 11224,
+    "clickedAfterModelRequestMs": 3000,
+    "stopHttpStatus": 200,
+    "stopRequestMs": 245,
+    "turnSettledMsAfterClick": 254
+  },
+  "reply": {
+    "role": "assistant",
+    "status": "stopped",
+    "errorCode": null,
+    "error": null,
+    "text": "",
+    "runtime": "default",
+    "durationMs": 14477,
+    "turnId": "11ecc7d7-e008-5703-a67c-fd9abd29fee0"
+  },
+  "messageCount": 2
+}

@@ -1,0 +1,10 @@
+{"event": "model.request", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415417.337873, "payload": {"model": "gateway-probe", "messages": [{"role": "user", "content": "Hello"}], "stream": true, "max_tokens": 8192}}
+{"event": "model.response", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415417.444939, "status": 200, "elapsedMs": 286}
+{"event": "model.reasoning", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415417.44533, "choiceIndex": 0, "text": "thinking "}
+{"event": "model.reasoning", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415417.9413133, "choiceIndex": 0, "text": "thinking "}
+{"event": "model.reasoning", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415418.4414191, "choiceIndex": 0, "text": "thinking "}
+{"event": "model.reasoning", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415418.9418623, "choiceIndex": 0, "text": "thinking "}
+{"event": "model.reasoning", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415419.4422832, "choiceIndex": 0, "text": "thinking "}
+{"event": "model.reasoning", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415419.9429739, "choiceIndex": 0, "text": "thinking "}
+{"event": "model.cancelled", "turnId": "probe-turn", "requestId": "5cf15ec21debdbfd", "timestamp": 1797415420.1594956, "forwardedBytes": 1110}
+{"event": "turn.usage", "turnId": "probe-turn", "requestId": "summary", "timestamp": 1797415420.1613157, "requestCount": 1, "completedRequests": 0, "usageReportedRequests": 0, "promptTokens": 0, "completionTokens": 0, "totalTokens": 0, "cachedPromptTokens": 0, "cacheWritePromptTokens": 0, "reasoningTokens": 0, "cacheHitRate": null}

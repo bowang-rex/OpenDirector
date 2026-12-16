@@ -236,7 +236,7 @@ try {
     const stopButton = panel.getByRole("button", { name: zh ? "停止回复" : "Stop reply", exact: true });
     await stopButton.waitFor();
     const stopRequest = page.waitForRequest(
-      (request) => /\/assistant\/turns\/[^/]+\/stop$/.test(request.url()) && request.method() === "POST",
+      (request) => /\/assistant\/turns\/[^/]+\/stop(?:\?|$)/.test(request.url()) && request.method() === "POST",
     );
     clickedAt = Date.now();
     await stopButton.click();
