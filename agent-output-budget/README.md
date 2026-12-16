@@ -251,10 +251,11 @@ the base commit. On the head commit it follows the output budget and is up to
 after "Stop" for an endpoint that keeps sending. The change does not
 introduce the wait itself.
 
-The target base of the change, `cb9247a7`, already cancels the running
-requests before it awaits `wait_closed()` (from #904). The head commit was
-not rebased onto it, because the two conflict in `native.py`, so the Stop
-behaviour of the rebased result is not measured. The desktop app was not run
+The default branch already cancels the running requests before it awaits
+`wait_closed()` (from #904; checked in the code at `cb9247a7` and at
+`3ce8ee0c`). The head commit was not rebased onto it, because the two
+conflict in `native.py`, so the Stop behaviour of the rebased result is not
+measured. The desktop app was not run
 either; its build installs Python 3.12 with uv
 (`apps/desktop/scripts/prepare-runtime.mjs`). The finding is recorded here
 and not fixed.

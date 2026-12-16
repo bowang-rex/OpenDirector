@@ -18,7 +18,8 @@ and sends one request through it for each probe:
               cancel the requests still running. The probe repeats the order of
               these statements; it does not run the turn code of native.py.
     cancel    The same double; after 3 s the running request is cancelled first,
-              the order the target base cb9247a7 uses.
+              the order the default branch uses (checked at cb9247a7 and
+              3ce8ee0c).
 
 The label defaults to the checkout's HEAD commit. Results go to
 <out>/<label>/gateway-probe.json, with the gateway traces and the double's log
