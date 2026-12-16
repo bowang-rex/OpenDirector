@@ -5,7 +5,10 @@
 #
 #   ./capture.sh --checkout /path/to/OpenDirector --out /path/to/evidence \
 #       [--label NAME] [--mode MODE]... [--locale zh-CN|en-US]... [--video]
+#       [--stop-after MS] [--reasoning-seconds N]
 #       [--python python3] [--playwright-module PATH] [--chromium-path PATH]
+#       Environment: API_CPU=N starts the API on CPU N alone (see the README on
+#       the catalog command).
 #
 # Each combination of mode and locale runs against a freshly started API and
 # model double, so the request log of one run holds that run alone. The label
@@ -16,11 +19,11 @@
 # directory and linked into the checkout's node_modules.
 set -euo pipefail
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 here="$(cd "$(dirname "$0")" && pwd)"
 checkout="" out="" label="" python=python3 playwright_module="${PLAYWRIGHT_MODULE:-}" chromium_path="${CHROMIUM_PATH:-}"
 api_port=8049 web_port=5279 mock_port=12345
-modes=() locales=() video=0
+modes=() locales=() video=0 stop_after="" reasoning_seconds=25 api_cpu="${API_CPU:-}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --checkout) checkout="$2"; shift 2 ;;
@@ -29,6 +32,8 @@ while [ "$#" -gt 0 ]; do
     --mode) modes+=("$2"); shift 2 ;;
     --locale) locales+=("$2"); shift 2 ;;
     --video) video=1; shift ;;
+    --stop-after) stop_after="$2"; shift 2 ;;
+    --reasoning-seconds) reasoning_seconds="$2"; shift 2 ;;
     --python) python="$2"; shift 2 ;;
     --playwright-module) playwright_module="$2"; shift 2 ;;
     --chromium-path) chromium_path="$2"; shift 2 ;;
@@ -104,7 +109,8 @@ for mode in "${modes[@]}"; do
     run="$out/$label/$mode"
     mkdir -p "$run"
     log="$work/mock-$mode-$locale.log"
-    "$python" "$here/mock_model_server.py" --port "$mock_port" --mode "$mode" --log "$run/requests-$locale.jsonl" >"$log" 2>&1 &
+    "$python" "$here/mock_model_server.py" --port "$mock_port" --mode "$mode" --reasoning-seconds "$reasoning_seconds" \
+      --log "$run/requests-$locale.jsonl" >"$log" 2>&1 &
     children+=("$!")
     sleep 0.5
     kill -0 "${children[-1]}" 2>/dev/null || { cat "$log" >&2; echo "the model double did not start; port $mock_port in use?" >&2; exit 1; }
@@ -114,7 +120,7 @@ for mode in "${modes[@]}"; do
       export HOME="$work/home" TMPDIR="$work/tmp" XDG_CONFIG_HOME="$work/xdg/config" XDG_DATA_HOME="$work/xdg/data" \
         XDG_CACHE_HOME="$work/xdg/cache" XDG_STATE_HOME="$work/xdg/state" \
         PYTHONPATH="$checkout/packages/core/src:$checkout/apps/api/src:$pythonpath"
-      "$python" tests/browser/creation_server.py --port "$api_port" --empty-models \
+      ${api_cpu:+taskset -c "$api_cpu"} "$python" tests/browser/creation_server.py --port "$api_port" --empty-models \
         --root "$work/tmp/opendirector-creation-$mode-$locale"
     ) >"$log" 2>&1 &
     children+=("$!")
@@ -125,6 +131,7 @@ for mode in "${modes[@]}"; do
     CREATION_WEB_URL="http://127.0.0.1:$web_port" CREATION_API_URL="http://127.0.0.1:$api_port" OUT_DIR="$run" LOCALE="$locale" \
       MOCK_MODEL_URL="http://127.0.0.1:$mock_port/v1" MODEL_ID="output-budget-fixture" PROMPT="$prompt" VIDEO="$video" \
       PLAYWRIGHT_MODULE="$playwright_module" CHROMIUM_PATH="$chromium_path" LAUNCH_MODULE="$checkout/tests/browser/engine.mjs" \
+      STOP_AFTER_MS="$stop_after" \
       DEBUG_DIR="${DEBUG_DIR:-}" \
       node "$here/capture.mjs" >"$log" 2>&1 || { cat "$log" >&2; echo "capture failed; logs in $work" >&2; exit 1; }
     cat "$log"

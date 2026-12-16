@@ -16,6 +16,9 @@
  *   MODEL_ID           model id registered for the agent
  *   PROMPT             text typed into the composer
  *   VIDEO              1 to record the page (webm) next to the screenshot
+ *   STOP_AFTER_MS      choose "Stop" this long after the model double received
+ *                      the turn's first request, and time how long the turn
+ *                      takes to end from that click
  *   PLAYWRIGHT_MODULE  importable playwright-core module (path or package name)
  *   CHROMIUM_PATH      optional existing Chromium executable
  */
@@ -31,6 +34,7 @@ const modelUrl = process.env.MOCK_MODEL_URL;
 const modelId = process.env.MODEL_ID;
 const prompt = process.env.PROMPT;
 const video = process.env.VIDEO === "1";
+const stopAfterMs = process.env.STOP_AFTER_MS ? Number(process.env.STOP_AFTER_MS) : null;
 const zh = locale === "zh-CN";
 assert.ok(outDir && modelUrl && modelId && prompt, "OUT_DIR, MOCK_MODEL_URL, MODEL_ID and PROMPT are required");
 mkdirSync(outDir, { recursive: true });
@@ -188,6 +192,7 @@ try {
   );
   const send = panel.getByRole("button", { name: zh ? "发送消息" : "Send message", exact: true });
   let attempts = 0;
+  let acceptedAt = 0;
   for (;;) {
     if ((await editor.innerText()).trim() !== prompt) await editor.fill(prompt);
     await until(() => send.isEnabled(), (value) => value, "Send must be enabled");
@@ -202,7 +207,10 @@ try {
     notify();
     attempts += 1;
     const turnStatus = turnResponse?.status() ?? 0;
-    if (turnStatus === 200) break;
+    if (turnStatus === 200) {
+      acceptedAt = Date.now();
+      break;
+    }
     const detail = turnResponse ? (await turnResponse.text()).slice(0, 300) : "";
     // Only the catalog failure described above is retried; any other answer is final.
     if (turnStatus !== 503 || !detail.includes("operation_rejected") || attempts >= 40) {
@@ -210,6 +218,35 @@ try {
     }
     await send.waitFor();
     await page.waitForTimeout(1500);
+  }
+  // Optional: choose "Stop" while the model is still answering, and time how long the
+  // turn takes to end from that click. The stop request itself waits for the turn's end.
+  let stop = null;
+  let clickedAt = 0;
+  if (stopAfterMs !== null) {
+    const requestLog = path.join(outDir, `requests-${locale}.jsonl`);
+    await until(
+      () => (existsSync(requestLog) ? readFileSync(requestLog, "utf8") : ""),
+      (text) => text.includes("\n"),
+      "The model double must receive the turn's request",
+      90000,
+    );
+    const modelRequestAfterTurnAcceptedMs = Date.now() - acceptedAt;
+    await page.waitForTimeout(stopAfterMs);
+    const stopButton = panel.getByRole("button", { name: zh ? "停止回复" : "Stop reply", exact: true });
+    await stopButton.waitFor();
+    const stopRequest = page.waitForRequest(
+      (request) => /\/assistant\/turns\/[^/]+\/stop$/.test(request.url()) && request.method() === "POST",
+    );
+    clickedAt = Date.now();
+    await stopButton.click();
+    const response = await (await stopRequest).response().catch(() => null);
+    stop = {
+      modelRequestAfterTurnAcceptedMs,
+      clickedAfterModelRequestMs: stopAfterMs,
+      stopHttpStatus: response?.status() ?? null,
+      stopRequestMs: response ? Date.now() - clickedAt : null,
+    };
   }
   const settled = () =>
     call(`${projectPath}/assistant`).then((value) => {
@@ -219,6 +256,7 @@ try {
         : null;
     });
   const final = await until(settled, (value) => value !== null, "The assistant turn must finish", 180000);
+  if (stop) stop.turnSettledMsAfterClick = Date.now() - clickedAt;
   // The reply's final status and the end of the active turn are separate facts.
   await panel.getByRole("button", { name: zh ? "发送消息" : "Send message", exact: true }).waitFor();
   await page.waitForTimeout(1500);
@@ -235,6 +273,7 @@ try {
     engine: { id: "default", status: engineStatus.status, version: engineStatus.version ?? null },
     conversationId: final.conversationId,
     turnRequests: attempts,
+    ...(stop ? { stop } : {}),
     reply: {
       role: last.role,
       status: last.status,

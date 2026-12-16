@@ -1,0 +1,1 @@
+{"seq": 1, "mode": "slow-reasoning", "method": "POST", "path": "/v1/chat/completions", "model": "output-budget-fixture", "stream": true, "maxTokens": 8192, "messageCount": 2, "toolCount": 3, "status": 200, "finishReason": "stop"}

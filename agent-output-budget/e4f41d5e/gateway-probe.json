@@ -1,0 +1,1419 @@
+{
+  "commit": "e4f41d5e",
+  "python": "3.12.3",
+  "system": "Linux",
+  "machine": "aarch64",
+  "streamSeconds": 200,
+  "teardownSeconds": 30,
+  "startedAt": 1797402481.8327157,
+  "probes": {
+    "teardown": {
+      "sentAt": 1797402482.1152115,
+      "endedAt": 1797402512.4559963,
+      "statusLine": "HTTP/1.1 200 Response",
+      "bytes": 11945,
+      "replySeen": true,
+      "doneSeen": true,
+      "completeBody": true,
+      "connectionsDroppedAfterShutdownSeconds": 27.34,
+      "trace": [
+        {
+          "event": "model.request",
+          "maxTokens": 8192
+        },
+        {
+          "event": "model.response",
+          "status": 200,
+          "elapsedMs": 291
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.completed",
+          "elapsedMs": 30340,
+          "forwardedBytes": 11463
+        },
+        {
+          "event": "turn.usage"
+        }
+      ]
+    },
+    "cancel": {
+      "sentAt": 1797402482.1153011,
+      "endedAt": 1797402485.116239,
+      "statusLine": "HTTP/1.1 200 Response",
+      "bytes": 1251,
+      "replySeen": false,
+      "doneSeen": false,
+      "completeBody": false,
+      "connectionsDroppedAfterShutdownSeconds": 0.0,
+      "trace": [
+        {
+          "event": "model.request",
+          "maxTokens": 8192
+        },
+        {
+          "event": "model.response",
+          "status": 200,
+          "elapsedMs": 292
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.cancelled",
+          "forwardedBytes": 1110
+        },
+        {
+          "event": "turn.usage"
+        }
+      ]
+    },
+    "silence": {
+      "sentAt": 1797402482.1147864,
+      "endedAt": 1797402602.4069066,
+      "statusLine": "HTTP/1.1 200 Response",
+      "bytes": 298,
+      "replySeen": false,
+      "doneSeen": false,
+      "completeBody": false,
+      "trace": [
+        {
+          "event": "model.request",
+          "maxTokens": 8192
+        },
+        {
+          "event": "model.response",
+          "status": 200,
+          "elapsedMs": 289
+        },
+        {
+          "event": "model.error",
+          "error": "ReadTimeout",
+          "forwardedBytes": 187
+        }
+      ]
+    },
+    "wait": {
+      "sentAt": 1797402482.114908,
+      "endedAt": 1797402662.1180844,
+      "statusLine": "HTTP/1.1 200 Response",
+      "bytes": 68865,
+      "replySeen": false,
+      "doneSeen": false,
+      "completeBody": false,
+      "trace": [
+        {
+          "event": "model.request",
+          "maxTokens": 8192
+        },
+        {
+          "event": "model.response",
+          "status": 200,
+          "elapsedMs": 290
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.reasoning"
+        },
+        {
+          "event": "model.error",
+          "error": "TimeoutError",
+          "forwardedBytes": 66600
+        }
+      ]
+    }
+  },
+  "upstream": [
+    {
+      "model": "gateway-probe",
+      "maxTokens": 8192,
+      "receivedAt": 1797402482.4018624,
+      "clientClosedWhileStreamingAt": 1797402485.9058707,
+      "handlerDoneAt": 1797402485.9058728
+    },
+    {
+      "model": "gateway-probe",
+      "maxTokens": 8192,
+      "receivedAt": 1797402482.4010262,
+      "finishedStreamingAt": 1797402512.4481254,
+      "handlerDoneAt": 1797402512.4481277
+    },
+    {
+      "model": "gateway-probe",
+      "maxTokens": 8192,
+      "receivedAt": 1797402482.3989503,
+      "clientClosedAfter": 120.0,
+      "handlerDoneAt": 1797402602.405189
+    }
+  ]
+}

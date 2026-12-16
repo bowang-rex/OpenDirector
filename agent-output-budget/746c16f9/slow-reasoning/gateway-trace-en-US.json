@@ -1,0 +1,242 @@
+[
+  {
+    "event": "model.request",
+    "requestId": "9f18bbf745156d96",
+    "maxTokens": 32768,
+    "model": "output-budget-fixture",
+    "messageCount": 2,
+    "toolCount": 3,
+    "stream": true
+  },
+  {
+    "event": "model.response",
+    "requestId": "9f18bbf745156d96",
+    "status": 200,
+    "elapsedMs": 89
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9f18bbf745156d96"
+  },
+  {
+    "event": "model.completed",
+    "requestId": "9f18bbf745156d96",
+    "elapsedMs": 27602
+  },
+  {
+    "event": "turn.usage",
+    "requestId": "summary"
+  }
+]

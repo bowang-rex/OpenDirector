@@ -17,6 +17,10 @@ Modes (``--mode``):
 ``refuses-larger-budget``
     A budget above 8192 is refused with HTTP 400. The admitted budget of 8192
     produces an answer.
+``slow-reasoning``
+    Reasoning streams for ``--reasoning-seconds`` (default 25) in chunks every
+    half second, as a reasoning model does; then the answer follows and ends
+    with ``stop``. The budget does not change the answer.
 
 Usage::
 
@@ -31,7 +35,7 @@ import threading
 import time
 
 ADMITTED_BUDGET = 8192
-MODES = ('budget-sensitive', 'always-exhausts', 'refuses-larger-budget')
+MODES = ('budget-sensitive', 'always-exhausts', 'refuses-larger-budget', 'slow-reasoning')
 REASONING = (
     'The user wants a short plan for a product video. ',
     'Check the request for missing details before answering. ',
@@ -82,7 +86,7 @@ def answer_for(messages: list) -> tuple[str, ...]:
     return ANSWER_ZH if any('\u4e00' <= character <= '\u9fff' for character in text) else ANSWER_EN
 
 
-def handler(mode: str, log: RequestLog, frame_delay: float):
+def handler(mode: str, log: RequestLog, frame_delay: float, reasoning_seconds: float):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
 
@@ -132,20 +136,23 @@ def handler(mode: str, log: RequestLog, frame_delay: float):
                     'application/json')
                 return
             exhausted = mode == 'always-exhausts' or (mode == 'budget-sensitive' and budget <= ADMITTED_BUDGET)
-            frames = [chunk({'role': 'assistant', 'content': ''}, None)]
-            frames += [chunk({'reasoning_content': text}, None) for text in REASONING]
+            frames = [(chunk({'role': 'assistant', 'content': ''}, None), frame_delay)]
+            frames += [(chunk({'reasoning_content': text}, None), frame_delay) for text in REASONING]
+            if mode == 'slow-reasoning':
+                # Reasoning keeps streaming for a while, half a second between two chunks.
+                frames += [(chunk({'reasoning_content': 'still thinking '}, None), 0.5)] * int(reasoning_seconds * 2)
             if exhausted:
                 usage = {'prompt_tokens': 120, 'completion_tokens': budget, 'total_tokens': 120 + budget,
                          'completion_tokens_details': {'reasoning_tokens': budget}}
-                frames.append(chunk({}, 'length', usage))
+                frames.append((chunk({}, 'length', usage), frame_delay))
                 reason = 'length'
             else:
                 usage = {'prompt_tokens': 120, 'completion_tokens': 56, 'total_tokens': 176,
                          'completion_tokens_details': {'reasoning_tokens': 24}}
-                frames += [chunk({'content': text}, None) for text in answer_for(messages)]
-                frames.append(chunk({}, 'stop', usage))
+                frames += [(chunk({'content': text}, None), frame_delay) for text in answer_for(messages)]
+                frames.append((chunk({}, 'stop', usage), frame_delay))
                 reason = 'stop'
-            frames.append(b'data: [DONE]\n\n')
+            frames.append((b'data: [DONE]\n\n', 0))
             log.record({**record, 'status': 200, 'finishReason': reason})
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
@@ -153,12 +160,14 @@ def handler(mode: str, log: RequestLog, frame_delay: float):
             self.send_header('Connection', 'close')
             self.end_headers()
             try:
-                for frame in frames:
+                for frame, delay in frames:
                     self.wfile.write(frame)
                     self.wfile.flush()
-                    time.sleep(frame_delay)
+                    time.sleep(delay)
             except (BrokenPipeError, ConnectionResetError):
-                # The consumer closed the stream early; the request log above is unaffected.
+                # The consumer closed the stream early. The request line above is kept; this
+                # second line says that the answer was not delivered to the end.
+                log.record({'mode': mode, 'event': 'clientClosedDuringStream', 'path': self.path, 'maxTokens': budget})
                 return
 
     return Handler
@@ -169,10 +178,13 @@ def main() -> None:
     parser.add_argument('--port', type=int, default=12345)
     parser.add_argument('--mode', choices=MODES, required=True)
     parser.add_argument('--log', type=Path, required=True, help='JSONL file that receives one line per request')
+    parser.add_argument('--reasoning-seconds', type=float, default=25,
+                        help='Seconds of streamed reasoning in the slow-reasoning mode')
     parser.add_argument('--frame-delay', type=float, default=0.25,
                         help='Seconds between two streamed frames; keeps the thinking state visible on screen')
     args = parser.parse_args()
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler(args.mode, RequestLog(args.log), args.frame_delay))
+    server = ThreadingHTTPServer(('127.0.0.1', args.port),
+                                handler(args.mode, RequestLog(args.log), args.frame_delay, args.reasoning_seconds))
     server.daemon_threads = True
     print(f'mock model server mode={args.mode} port={args.port}', flush=True)
     try:
