@@ -13,7 +13,7 @@ and sends one request through it for each probe:
     silence   The double sends its response headers and one chunk, then nothing.
     teardown  The double streams reasoning for --teardown-seconds. After 3 s the
               gateway is shut down in the order the assistant of the base and
-              the head commit (7c0ee8fc, d80c6512) uses when a turn ends: mark
+              the head commit (57774732, ca842943) uses when a turn ends: mark
               it closed, close the listening socket, cancel the requests still
               running, wait for them to finish, then wait for the listening
               socket to close. The probe repeats the order of these statements;

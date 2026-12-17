@@ -1,0 +1,61 @@
+[
+  {
+    "event": "model.request",
+    "requestId": "afd415402eb1215d",
+    "maxTokens": 8192,
+    "model": "output-budget-fixture",
+    "messageCount": 2,
+    "toolCount": 3,
+    "stream": true
+  },
+  {
+    "event": "model.response",
+    "requestId": "afd415402eb1215d",
+    "status": 200,
+    "elapsedMs": 107
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "model.cancelled",
+    "requestId": "afd415402eb1215d"
+  },
+  {
+    "event": "turn.usage",
+    "requestId": "summary"
+  }
+]

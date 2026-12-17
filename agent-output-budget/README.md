@@ -2,10 +2,10 @@
 
 Screenshots and request logs for the change that gives the assistant's model
 requests room for reasoning tokens and reports an exhausted budget. The change
-consists of the 13 commits between `7c0ee8fc` and `d80c6512` on `feat/agent-issue-3`,
-rebased onto the default branch commit `7c0ee8fc`. The rebased branch also
-keeps the cancel-first turn teardown from #904, so the Stop captures and the
-gateway probes below measure that order on both the base and the head commit.
+consists of the 14 commits on top of the default branch commit `57774732`; the
+head commit is `ca842943`. The base already contains the cancel-first turn
+teardown from #904, so the Stop captures and the gateway probes below measure
+that order on both the base and the head commit.
 Each capture sends one message from the assistant panel of the web app and
 keeps three views of the same turn: what the user saw, what the API stored for
 the turn and what the model service received. A separate probe measures the
@@ -139,19 +139,19 @@ must not be copied into this branch.
 
 ## Results of the committed run
 
-The screenshots were taken on 2026-12-16 between 17:54 and 18:46 (UTC+8).
+The screenshots were taken on 2026-12-17 between 11:19 and 11:28 (UTC+8).
 Every turn has one step and no tool call.
 
 | Capture | Turn requests | Stored status | The panel shows | Requests at the model double |
 | --- | --- | --- | --- | --- |
-| `7c0ee8fc` / `budget-sensitive` / `zh-CN` | 1 | `complete`, empty text | `已完成 · 12.9 s`, then `本次回复未生成内容。` | 8192, 200, `length` |
-| `7c0ee8fc` / `budget-sensitive` / `en-US` | 1 | `complete`, empty text | `Completed · 12.9 s`, then `This reply produced no content.` | 8192, 200, `length` |
-| `d80c6512` / `budget-sensitive` / `zh-CN` | 1 | `complete` | `已完成 · 13.3 s` and a reply of three steps | 32768, 200, `stop` |
-| `d80c6512` / `budget-sensitive` / `en-US` | 1 | `complete` | `Completed · 14.2 s` and a reply of three steps | 32768, 200, `stop` |
-| `d80c6512` / `always-exhausts` / `zh-CN` | 1 | `interrupted`, `agent_output_limit` | `11.7 s` and the error `模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。` as a red line and as a toast | 32768, 200, `length` |
-| `d80c6512` / `always-exhausts` / `en-US` | 1 | `interrupted`, `agent_output_limit` | `15.1 s` and the error `The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.` as a red line and as a toast | 32768, 200, `length` |
-| `d80c6512` / `refuses-larger-budget` / `zh-CN` | 1 | `complete` | `已完成 · 13.9 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
-| `d80c6512` / `refuses-larger-budget` / `en-US` | 1 | `complete` | `Completed · 14.6 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
+| `57774732` / `budget-sensitive` / `zh-CN` | 1 | `complete`, empty text | `已完成 · 13.3 s`, then `本次回复未生成内容。` | 8192, 200, `length` |
+| `57774732` / `budget-sensitive` / `en-US` | 1 | `complete`, empty text | `Completed · 13.8 s`, then `This reply produced no content.` | 8192, 200, `length` |
+| `ca842943` / `budget-sensitive` / `zh-CN` | 1 | `complete` | `已完成 · 13.7 s` and a reply of three steps | 32768, 200, `stop` |
+| `ca842943` / `budget-sensitive` / `en-US` | 1 | `complete` | `Completed · 14.8 s` and a reply of three steps | 32768, 200, `stop` |
+| `ca842943` / `always-exhausts` / `zh-CN` | 2 | `interrupted`, `agent_output_limit` | `13.7 s` and the error `模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。` as a red line and as a toast | 32768, 200, `length` |
+| `ca842943` / `always-exhausts` / `en-US` | 1 | `interrupted`, `agent_output_limit` | `14.3 s` and the error `The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.` as a red line and as a toast | 32768, 200, `length` |
+| `ca842943` / `refuses-larger-budget` / `zh-CN` | 1 | `complete` | `已完成 · 14.6 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
+| `ca842943` / `refuses-larger-budget` / `en-US` | 1 | `complete` | `Completed · 15.1 s` and a reply of three steps | 32768, 400; then 8192, 200, `stop` |
 
 The gateway trace of the two `refuses-larger-budget` captures holds
 `model.request` with `maxTokens: 32768`, then `model.budget_retried` with
@@ -159,8 +159,10 @@ The gateway trace of the two `refuses-larger-budget` captures holds
 under the same `requestId`.
 
 "Turn requests" counts the POSTs to `/assistant/turns` that the capture
-needed until one was accepted. All 12 captures of this run needed one turn
-request each and have no console error; the next section explains why.
+needed until one was accepted. Eleven of the twelve captures of this run
+needed one turn request each. The capture `ca842943` / `always-exhausts` /
+`zh-CN` needed two, because the API answered the first one with 503; the next
+section explains why.
 
 ## A second defect that shows in local runs
 
@@ -175,10 +177,10 @@ alike, so it is not an effect of the change captured here. How often it
 happens depends on how fast the reader drains the pipe, and that differed
 between series on the capturing machine.
 
-The 12 captures reported here ran with `API_CPU=5` and each was accepted on
-its first turn request. The binding is a workaround for the capturing
-machine, not a fix. Local test runs of the new head still met the 503 on both
-commits, for example in `tests/python/agent/test_native_runtime.py`.
+The 12 captures reported here ran with `API_CPU=5`. The binding is a
+workaround for the capturing machine, not a fix. Local test runs of the new
+head still met the 503 on both commits, for example in
+`tests/python/agent/test_native_runtime.py`.
 
 `capture.mjs` keeps this failure out of the result of a capture without
 hiding it:
@@ -191,16 +193,19 @@ hiding it:
   answer ends the capture with an error.
 - The number of turn requests is in `turnRequests` of
   `reply-<locale>.json`, and each 503 is a console error in
-  `console-<locale>.json`. Every capture of this run has `turnRequests: 1`
-  and an empty `consoleErrors` list.
+  `console-<locale>.json`. In this run the captures `ca842943` /
+  `budget-sensitive` / `zh-CN` and `ca842943` / `always-exhausts` / `zh-CN`
+  each hold one console error for a 503, and the second of them needed two
+  turn requests. The other ten captures have `turnRequests: 1` and an empty
+  `consoleErrors` list.
 
 ## Stop while the model is still answering
 
 The change also touches the gateway wait and the turn teardown. This section
 adds a page capture of "Stop", and a probe of the gateway for the read
-timeout and the end of its total wait. They were measured on 2026-12-16
-between 17:54 and 18:46 (UTC+8); the probes ran from 18:03 to 18:06 on the base
-commit and from 18:40 to 18:43 on the head commit. The code of the two commits
+timeout and the end of its total wait. They were measured on 2026-12-17
+between 11:19 and 11:35 (UTC+8); the probes ran from 11:29 to 11:32 on the base
+commit and from 11:32 to 11:35 on the head commit. The code of the two commits
 was not changed for it.
 
 ### In the page: "Stop" during a pending model request
@@ -211,19 +216,19 @@ three seconds after the double received the request.
 
 | Capture | Budget sent | Stop request answered | Turn ended | Gateway trace | Stored reply |
 | --- | --- | --- | --- | --- | --- |
-| `7c0ee8fc` / `slow-reasoning` / `zh-CN` | 8192 | HTTP 200, 0.23 s after the click | 0.24 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.1 s |
-| `7c0ee8fc` / `slow-reasoning` / `en-US` | 8192 | HTTP 200, 0.25 s after the click | 0.26 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.2 s |
-| `d80c6512` / `slow-reasoning` / `zh-CN` | 32768 | HTTP 200, 0.21 s after the click | 0.22 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 13.6 s |
-| `d80c6512` / `slow-reasoning` / `en-US` | 32768 | HTTP 200, 0.23 s after the click | 0.24 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 13.4 s |
+| `57774732` / `slow-reasoning` / `zh-CN` | 8192 | HTTP 200, 0.48 s after the click | 0.49 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.5 s |
+| `57774732` / `slow-reasoning` / `en-US` | 8192 | HTTP 200, 0.45 s after the click | 0.47 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 15.1 s |
+| `ca842943` / `slow-reasoning` / `zh-CN` | 32768 | HTTP 200, 0.44 s after the click | 0.45 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.3 s |
+| `ca842943` / `slow-reasoning` / `en-US` | 32768 | HTTP 200, 0.52 s after the click | 0.53 s after the click | `model.cancelled`, no `model.completed` | `stopped`, empty text, 14.8 s |
 
 In all four captures Stop cut the model request: the request log of the double
 holds the request line and then a `clientClosedDuringStream` line, and the
 gateway trace holds `model.cancelled`. The stop request was answered, and the
-turn ended, about a quarter of a second after the click. The panel then shows
+turn ended, about half a second after the click. The panel then shows
 `本次回复未生成内容。` and `已停止回复`, or `This reply produced no content.` and
 `Reply stopped`. The base and the head commit behave the same, because the
-base already contains the cancel-first turn teardown from #904 and the rebased
-head keeps it.
+base already contains the cancel-first turn teardown from #904 and the head
+commit keeps it.
 
 ### At the gateway: four probes
 
@@ -232,7 +237,7 @@ the assistant starts it for one turn, in front of a second local double, and
 sends one request through it per probe. The gateway sent `max_tokens` 8192 on
 the base commit and 32768 on the head commit, as in the page captures.
 
-| Probe | `7c0ee8fc` | `d80c6512` |
+| Probe | `57774732` | `ca842943` |
 | --- | --- | --- |
 | `teardown`: the double streams for 30 s; after 3 s the gateway is shut down in the order `native.py` of these two commits uses when a turn ends | `model.cancelled` after 3.0 s; the connection closed at once | the same: 3.0 s and at once |
 | `cancel`: the same double; after 3 s the running request is cancelled first | `model.cancelled` after 3.0 s; the connection closed at once | the same: 3.0 s and at once |
@@ -243,7 +248,7 @@ the base commit and 32768 on the head commit, as in the page captures.
 
 On these commits `native.py` cancels the running model requests before it
 awaits the listening socket's `wait_closed()`, both on the base and on the
-rebased head. The `teardown` probe repeats that order and cancels the request
+head commit. The `teardown` probe repeats that order and cancels the request
 after 3.0 s; the `cancel` probe shows the cancellation alone. A pending
 request therefore stops as soon as the turn ends, and "Stop" no longer waits
 for the endpoint to finish or time out. The page captures confirm it in both

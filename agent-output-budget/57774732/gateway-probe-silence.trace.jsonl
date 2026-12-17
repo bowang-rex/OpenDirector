@@ -1,0 +1,3 @@
+{"event": "model.request", "turnId": "probe-turn", "requestId": "7557084e1754bb46", "timestamp": 1797478139.793336, "payload": {"model": "gateway-probe", "messages": [{"role": "user", "content": "Hello"}], "stream": true, "max_tokens": 8192}}
+{"event": "model.response", "turnId": "probe-turn", "requestId": "7557084e1754bb46", "timestamp": 1797478140.0731273, "status": 200, "elapsedMs": 281}
+{"event": "model.error", "turnId": "probe-turn", "requestId": "7557084e1754bb46", "timestamp": 1797478260.077278, "error": "ReadTimeout", "forwardedBytes": 187}
