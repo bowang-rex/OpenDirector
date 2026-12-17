@@ -1,0 +1,30 @@
+{
+  "locale": "zh-CN",
+  "capturedAt": "2026-12-17T05:34:23.299Z",
+  "browser": "Chromium 156.0.8078.4",
+  "projectId": "be677d54-9813-436d-a4d5-1deaed726428",
+  "model": {
+    "id": "e20e08ff-d7bf-4d26-997f-07a1a0949134",
+    "modelId": "output-budget-fixture",
+    "connectionType": "self_hosted",
+    "protocol": "openai"
+  },
+  "engine": {
+    "id": "default",
+    "status": "ready",
+    "version": null
+  },
+  "conversationId": "877ff386-4caf-5ac5-aefa-d8a16131d091",
+  "turnRequests": 1,
+  "reply": {
+    "role": "assistant",
+    "status": "interrupted",
+    "errorCode": "agent_output_limit",
+    "error": "模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。",
+    "text": "",
+    "runtime": "default",
+    "durationMs": 12715,
+    "turnId": "a4c55907-94e8-5b4f-98bd-1e11ccfee7b0"
+  },
+  "messageCount": 2
+}

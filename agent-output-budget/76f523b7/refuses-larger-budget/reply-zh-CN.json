@@ -1,0 +1,30 @@
+{
+  "locale": "zh-CN",
+  "capturedAt": "2026-12-17T05:35:34.547Z",
+  "browser": "Chromium 156.0.8078.4",
+  "projectId": "51ac206a-e989-4a33-9ea8-3077861745e6",
+  "model": {
+    "id": "728056f8-dba8-4722-82cc-9b69357c78a7",
+    "modelId": "output-budget-fixture",
+    "connectionType": "self_hosted",
+    "protocol": "openai"
+  },
+  "engine": {
+    "id": "default",
+    "status": "ready",
+    "version": null
+  },
+  "conversationId": "3f0219ff-9271-5eed-88c4-dca6a7fddf6d",
+  "turnRequests": 1,
+  "reply": {
+    "role": "assistant",
+    "status": "complete",
+    "errorCode": null,
+    "error": null,
+    "text": "这是一个产品视频的方案：\n\n1. 开场展示使用中的产品，三秒。\n2. 展示两个与众不同的细节。\n3. 以行动号召收尾。\n",
+    "runtime": "default",
+    "durationMs": 13699,
+    "turnId": "5d05c557-59db-59ac-8950-6f192908872a"
+  },
+  "messageCount": 2
+}

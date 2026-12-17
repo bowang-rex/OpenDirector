@@ -1,0 +1,30 @@
+{
+  "locale": "en-US",
+  "capturedAt": "2026-12-17T05:34:58.687Z",
+  "browser": "Chromium 156.0.8078.4",
+  "projectId": "0df28718-0eb2-439c-9de7-f574724bf39e",
+  "model": {
+    "id": "012f0695-295b-4e0a-b549-7ef30a1027be",
+    "modelId": "output-budget-fixture",
+    "connectionType": "self_hosted",
+    "protocol": "openai"
+  },
+  "engine": {
+    "id": "default",
+    "status": "ready",
+    "version": null
+  },
+  "conversationId": "ee7bed9d-ed87-528a-9a32-be954bb98bfb",
+  "turnRequests": 1,
+  "reply": {
+    "role": "assistant",
+    "status": "interrupted",
+    "errorCode": "agent_output_limit",
+    "error": "The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.",
+    "text": "",
+    "runtime": "default",
+    "durationMs": 12973,
+    "turnId": "04afac33-c12c-5627-a316-e4170859449b"
+  },
+  "messageCount": 2
+}
