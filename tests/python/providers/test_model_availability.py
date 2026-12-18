@@ -80,6 +80,19 @@ def test_actual_image_count_uses_exact_route_constraints(service, count, expecte
             availability.require(config, request)
 
 
+def test_declared_output_limit_reads_only_the_chat_route(service):
+    configs, saved, state, availability = service
+    route = state['document']['models'][0]['operations']['chat']['profiles'][0]['routes'][0]
+    availability.refresh([saved['id']])
+    assert availability.declared_output_limit(private(configs, saved)) is None
+    route['request'] = {'parameters': {'max_tokens': {'type': 'integer', 'maximum': 16384}}}
+    availability.refresh([saved['id']], manual=True)
+    assert availability.declared_output_limit(private(configs, saved)) == 16384
+    route['request'] = {'parameters': {'max_tokens': {'support': 'unsupported'}}}
+    availability.refresh([saved['id']], manual=True)
+    assert availability.declared_output_limit(private(configs, saved)) is None
+
+
 def test_missing_route_contract_does_not_apply_model_wide_limit(service):
     _, _, _, availability = service
     config, profile = image_contract(service, maximum=1)

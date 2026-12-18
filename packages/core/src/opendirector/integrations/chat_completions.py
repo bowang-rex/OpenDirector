@@ -16,6 +16,7 @@ from opendirector.integrations.generation_errors import checked, provider_failur
 logger = logging.getLogger(__name__)
 
 CHAT_MAX_TOKENS = 8192
+GATEWAY_MAX_TOKENS = 32768
 DEEPSEEK_THINKING_HEADROOM = {
     "low": 16384,
     "high": 24576,
@@ -188,6 +189,9 @@ STRUCTURED_OUTPUT_HOSTS = frozenset({
     "api.atlascloud.ai",
 })
 
+HOSTED_PROVIDER_HOSTS = frozenset(STRUCTURED_OUTPUT_HOSTS | {"api.minimax.cn", "api.minimax.io"})
+
+
 def structured_output_max_tokens(config: dict, thinking: str | None = None) -> int:
     hostname = (urlsplit(str(config.get("url") or "")).hostname or "").lower()
     model_id = str(config.get("modelId") or "").lower()
@@ -207,7 +211,7 @@ def structured_output_max_tokens(config: dict, thinking: str | None = None) -> i
     return CHAT_MAX_TOKENS
 
 
-def gateway_max_tokens(config: dict, thinking: str | None = None) -> int:
+def gateway_max_tokens(config: dict, thinking: str | None = None, ceiling: int | None = None) -> int:
     hostname = (urlsplit(str(config.get("url") or "")).hostname or "").lower()
     model_id = str(config.get("modelId") or "").lower()
     thinking_level = (thinking or "auto").strip().lower()
@@ -215,22 +219,36 @@ def gateway_max_tokens(config: dict, thinking: str | None = None) -> int:
         return 65536 if thinking_level == "high" else 32768
     if hostname == "api.deepseek.com":
         return structured_output_max_tokens(config, thinking_level)
-    return CHAT_MAX_TOKENS
+    if hostname in HOSTED_PROVIDER_HOSTS:
+        return CHAT_MAX_TOKENS
+    room = GATEWAY_MAX_TOKENS if ceiling is None else ceiling
+    return max(CHAT_MAX_TOKENS, min(GATEWAY_MAX_TOKENS, room))
 
 
-def gateway_chat_payload(config: dict, messages: list[dict], thinking: str = "auto") -> dict:
-    return chat_payload(
-        config,
-        messages,
-        thinking,
-        max_tokens=gateway_max_tokens(config, thinking),
-        reserve_reasoning=True,
-    )
+def admission_max_tokens(config: dict, thinking: str | None = None) -> int:
+    return gateway_max_tokens(config, thinking, CHAT_MAX_TOKENS)
+
+
+GATEWAY_WAIT_SECONDS = 180
+
+
+def gateway_wait_seconds(config: dict, thinking: str | None = None, ceiling: int | None = None) -> float:
+    asked = gateway_max_tokens(config, thinking, ceiling)
+    extra = max(0, asked - admission_max_tokens(config, thinking))
+    return GATEWAY_WAIT_SECONDS * (1 + extra / CHAT_MAX_TOKENS)
+
+
+def gateway_chat_payload(
+    config: dict, messages: list[dict], thinking: str = "auto", *, ceiling: int | None = None
+) -> dict:
+    budget = gateway_max_tokens(config, thinking, ceiling)
+    return chat_payload(config, messages, thinking, max_tokens=budget, reserve_reasoning=True)
 
 
 def gateway_output_limit(config: dict, thinking: str = "auto") -> tuple[str, int]:
     field = token_limit_field(config)
-    payload = gateway_chat_payload(config, [], thinking)
+    budget = admission_max_tokens(config, thinking)
+    payload = chat_payload(config, [], thinking, max_tokens=budget, reserve_reasoning=True)
     return field, int(payload[field])
 
 

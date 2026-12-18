@@ -358,6 +358,21 @@ try {
   assert.equal(await page.locator(".cw-chat-progress.is-failed").innerText(), "Agent 执行失败，请检查后端日志。");
   await render({ id: "reply", role: "assistant", status: "interrupted", text: "" });
   assert.equal(await page.locator(".cw-chat-progress").innerText(), "This reply produced no content.");
+  const interruptedWithText = {
+    id: "reply", role: "assistant", status: "interrupted", text: "Partial answer",
+    error: "模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。", errorCode: "agent_output_limit",
+  };
+  for (const [locale, expected] of [
+    ["zh-CN", "模型输出达到最大长度上限"],
+    ["en-US", "output length limit"],
+  ]) {
+    await page.evaluate(({ value, locale }) => window.replyFixture.render(value, false, locale),
+      { value: interruptedWithText, locale });
+    const line = page.locator(".cw-chat-progress.is-failed");
+    await line.waitFor();
+    assert.ok((await line.innerText()).includes(expected));
+    assert.ok((await page.locator(".cw-chat-markdown").innerText()).includes("Partial answer"));
+  }
   const deniedStep = { id: "antigravity:c:2", name: "run_command", status: "failed", textOffset: 0,
     arguments: { CommandLine: "curl -sI https://example.com" },
     error: "已拒绝：超出 OpenDirector 的放行范围。", code: "antigravity_denied_action" };

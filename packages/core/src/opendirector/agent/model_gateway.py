@@ -1,6 +1,6 @@
 import asyncio
 import codecs
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 import json
 import logging
 import os
@@ -11,7 +11,12 @@ from time import monotonic, time
 import httpx
 
 from opendirector.domain.projects import ProjectError
-from opendirector.integrations.chat_completions import gateway_chat_payload
+from opendirector.integrations.chat_completions import (
+    gateway_chat_payload,
+    gateway_output_limit,
+    gateway_wait_seconds,
+    token_limit_field,
+)
 from opendirector.integrations.http_settings import (
     MODEL_HTTP_HOOKS,
     MODEL_JOB_CONTEXT,
@@ -20,7 +25,9 @@ from opendirector.integrations.http_settings import (
 )
 
 logger = logging.getLogger(__name__)
+GATEWAY_REQUEST_LIMIT_BYTES = 48 * 1024 * 1024
 MAX_JSON_USAGE_BYTES = 2 * 1024 * 1024
+REFUSED_REQUEST_STATUSES = frozenset({400, 413, 422})
 
 
 def _token_count(value: object) -> int | None:
@@ -114,10 +121,11 @@ class ModelGateway:
 
     def __init__(self, config: dict, thinking: str, token: str, project_id: str,
                  turn_id: str, transport: httpx.AsyncBaseTransport | None = None,
-                 *, trace_path: Path | None = None):
+                 *, trace_path: Path | None = None, ceiling: int | None = None):
         self.config, self.thinking, self.token = config, thinking, token
         self.project_id, self.turn_id, self.transport = project_id, turn_id, transport
         self.trace_path = trace_path
+        self.ceiling = ceiling
         self.active: set[asyncio.Task] = set()
         self.closed = False
         self._summary_written = False
@@ -206,6 +214,37 @@ class ModelGateway:
         self.active.add(task)
         task.add_done_callback(self.active.discard)
 
+    def _wait_seconds(self) -> float:
+        return gateway_wait_seconds(self.config, self.thinking, self.ceiling)
+
+    def _admitted_wait_seconds(self, admitted: int) -> float:
+        return gateway_wait_seconds(self.config, self.thinking, admitted)
+
+    @asynccontextmanager
+    async def _upstream(
+        self, client: httpx.AsyncClient, url: str, payload: dict, request_id: str
+    ):
+        field = token_limit_field(self.config)
+        _, admitted = gateway_output_limit(self.config, self.thinking)
+        headers = auth_headers(self.config)
+        for attempt in range(2):
+            if attempt:
+                payload[field] = admitted
+                self.trace("model.budget_retried", request_id, status=refused, budget=admitted)
+            async with asyncio.timeout(
+                self._admitted_wait_seconds(admitted) if attempt else None
+            ):
+                async with client.stream("POST", url, headers=headers, json=payload) as response:
+                    if (
+                        not attempt
+                        and response.status_code in REFUSED_REQUEST_STATUSES
+                        and int(payload[field]) > admitted
+                    ):
+                        refused = response.status_code
+                        continue
+                    yield response
+                    return
+
     async def request(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
@@ -215,7 +254,7 @@ class ModelGateway:
         forwarded_bytes = 0
         context = MODEL_JOB_CONTEXT.set((self.project_id, self.turn_id))
         try:
-            async with asyncio.timeout(180):
+            async with asyncio.timeout(self._wait_seconds()):
                 request = await reader.readuntil(b"\r\n\r\n")
                 lines = request.decode("ascii").split("\r\n")
                 headers = {
@@ -234,7 +273,7 @@ class ModelGateway:
                     or path != "/chat/completions"
                     or not authorized
                     or self.closed
-                    or not 0 < length <= 48 * 1024 * 1024
+                    or not 0 < length <= GATEWAY_REQUEST_LIMIT_BYTES
                 ):
                     writer.write(
                         b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -245,7 +284,9 @@ class ModelGateway:
                 payload.pop("max_tokens", None)
                 payload.pop("max_completion_tokens", None)
                 payload.update(
-                    gateway_chat_payload(self.config, payload["messages"], self.thinking)
+                    gateway_chat_payload(
+                        self.config, payload["messages"], self.thinking, ceiling=self.ceiling
+                    )
                 )
                 payload["model"] = self.config["modelId"]
                 url = self.config["url"].rstrip("/") + "/chat/completions"
@@ -260,12 +301,7 @@ class ModelGateway:
                     trust_env=trust_environment(url, config=self.config),
                     timeout=httpx.Timeout(120, connect=15),
                 ) as client:
-                    async with client.stream(
-                        "POST",
-                        url,
-                        headers=auth_headers(self.config),
-                        json=payload,
-                    ) as response:
+                    async with self._upstream(client, url, payload, request_id) as response:
                         response_status = response.status_code
                         self.trace(
                             "model.response", request_id,

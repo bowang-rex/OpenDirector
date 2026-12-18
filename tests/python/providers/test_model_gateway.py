@@ -191,22 +191,22 @@ def test_empty_upstream_body_is_explicitly_terminated(tmp_path):
 
 
 def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission(tmp_path):
-    from opendirector.integrations.chat_completions import gateway_output_limit
+    from opendirector.integrations.chat_completions import GATEWAY_MAX_TOKENS, gateway_output_limit
     from opendirector_api.agent import _assistant_request
 
     seen_payloads = []
     cases = [
-        ({'id': 'c1', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'auto', {'max_tokens': 4096}, ('max_completion_tokens', 32768)),
-        ({'id': 'c2', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 65536)),
-        ({'id': 'c3', 'kind': 'agent', 'modelId': 'gpt-4o', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192)),
-        ({'id': 'c4', 'kind': 'agent', 'modelId': 'gpt-4.1', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192)),
-        ({'id': 'c5', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_completion_tokens': 1024}, ('max_tokens', 65536)),
-        ({'id': 'c6', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 131072)),
-        ({'id': 'c7', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 57344)),
-        ({'id': 'c8', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 65536)),
-        ({'id': 'c9', 'kind': 'agent', 'modelId': 'qwen-plus', 'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'apiKey': 'sk-q'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 8192)),
-        ({'id': 'c10', 'kind': 'agent', 'modelId': 'deepseek-r1-distill-7b', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_tokens', 8192)),
-        ({'id': 'c11', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_completion_tokens', 8192)),
+        ({'id': 'c1', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'auto', {'max_tokens': 4096}, ('max_completion_tokens', 32768), 32768),
+        ({'id': 'c2', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 65536), 65536),
+        ({'id': 'c3', 'kind': 'agent', 'modelId': 'gpt-4o', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192), 8192),
+        ({'id': 'c4', 'kind': 'agent', 'modelId': 'gpt-4.1', 'url': 'https://api.openai.com/v1', 'apiKey': 'sk-test'}, 'high', {'max_tokens': 4096}, ('max_completion_tokens', 8192), 8192),
+        ({'id': 'c5', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_completion_tokens': 1024}, ('max_tokens', 65536), 65536),
+        ({'id': 'c6', 'kind': 'agent', 'modelId': 'deepseek-reasoner', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 131072), 131072),
+        ({'id': 'c7', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 57344), 57344),
+        ({'id': 'c8', 'kind': 'agent', 'modelId': 'deepseek-chat', 'url': 'https://api.deepseek.com/v1', 'apiKey': 'sk-ds'}, 'high', {'max_tokens': 1024}, ('max_tokens', 65536), 65536),
+        ({'id': 'c9', 'kind': 'agent', 'modelId': 'qwen-plus', 'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'apiKey': 'sk-q'}, 'auto', {'max_tokens': 1024}, ('max_tokens', 8192), 8192),
+        ({'id': 'c10', 'kind': 'agent', 'modelId': 'deepseek-r1-distill-7b', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_tokens', GATEWAY_MAX_TOKENS), 8192),
+        ({'id': 'c11', 'kind': 'agent', 'modelId': 'gpt-5', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'high', {'max_tokens': 1024}, ('max_completion_tokens', GATEWAY_MAX_TOKENS), 8192),
     ]
 
     def capture_handler(req: httpx.Request) -> httpx.Response:
@@ -216,7 +216,7 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
     async def run():
         async with gateway_server(tmp_path, capture_handler) as (gateway, url):
             async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
-                for cfg, thinking, incoming, _ in cases:
+                for cfg, thinking, incoming, _, _ in cases:
                     gateway.config = cfg
                     gateway.thinking = thinking
                     async with client.stream(
@@ -230,17 +230,43 @@ def test_openai_gpt5_replaces_incoming_max_tokens_and_deepseek_matches_admission
 
     asyncio.run(run())
     assert len(seen_payloads) == len(cases)
-    for (cfg, thinking, _, (field, limit)), payload in zip(cases, seen_payloads, strict=True):
+    for (cfg, thinking, _, (field, limit), admitted), payload in zip(cases, seen_payloads, strict=True):
         other = 'max_tokens' if field == 'max_completion_tokens' else 'max_completion_tokens'
         assert payload[field] == limit
         assert other not in payload
-        assert gateway_output_limit(cfg, thinking) == (field, limit)
-        assert _assistant_request(cfg, thinking).parameters == ((field, limit),)
+        assert gateway_output_limit(cfg, thinking) == (field, admitted)
+        assert _assistant_request(cfg, thinking).parameters == ((field, admitted),)
+
+
+def test_gateway_budget_keeps_hosted_providers_and_asks_for_more_everywhere_else():
+    from opendirector.integrations.chat_completions import (
+        CHAT_MAX_TOKENS,
+        GATEWAY_MAX_TOKENS,
+        HOSTED_PROVIDER_HOSTS,
+        STRUCTURED_OUTPUT_HOSTS,
+        gateway_max_tokens,
+        gateway_wait_seconds,
+    )
+
+    def config(url):
+        return {'kind': 'agent', 'modelId': 'model', 'url': url, 'apiKey': 'k'}
+
+    assert HOSTED_PROVIDER_HOSTS == STRUCTURED_OUTPUT_HOSTS | {'api.minimax.cn', 'api.minimax.io'}
+    for url in ('https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://open.bigmodel.cn/api/paas/v4',
+                'https://api.moonshot.cn/v1', 'https://api.minimax.cn/v1', 'https://api.minimax.io/v1'):
+        assert gateway_max_tokens(config(url)) == CHAT_MAX_TOKENS
+        assert gateway_max_tokens(config(url), ceiling=65536) == CHAT_MAX_TOKENS
+        assert gateway_wait_seconds(config(url)) == 180
+    for url in ('https://dashscope-intl.aliyuncs.com/compatible-mode/v1', 'https://models.example.com/v1',
+                'http://localhost:8000/v1'):
+        assert gateway_max_tokens(config(url)) == GATEWAY_MAX_TOKENS
+        assert gateway_max_tokens(config(url), ceiling=16384) == 16384
+        assert gateway_max_tokens(config(url), ceiling=4096) == CHAT_MAX_TOKENS
 
 
 def test_motion_max_tokens_preserves_self_hosted_and_openai_ceilings():
     from opendirector.application.motion.motion_generation import _motion_max_tokens
-    from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, gateway_max_tokens
+    from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, GATEWAY_MAX_TOKENS, gateway_max_tokens
 
     self_hosted_gpt5 = {'url': 'http://localhost:8000/v1', 'modelId': 'gpt-5'}
     self_hosted_ds_flash = {'url': 'http://localhost:8000/v1', 'modelId': 'deepseek-flash'}
@@ -249,20 +275,274 @@ def test_motion_max_tokens_preserves_self_hosted_and_openai_ceilings():
 
     assert _motion_max_tokens(self_hosted_gpt5, 'auto') == 32768
     assert _motion_max_tokens(self_hosted_gpt5, 'high') == 65536
-    assert gateway_max_tokens(self_hosted_gpt5, 'high') == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted_gpt5, 'high') == GATEWAY_MAX_TOKENS
 
     assert _motion_max_tokens(self_hosted_ds_flash, 'off') == 32768
     assert _motion_max_tokens(self_hosted_ds_flash, 'auto') == 65536
     assert _motion_max_tokens(self_hosted_ds_flash, 'high') == 131072
-    assert gateway_max_tokens(self_hosted_ds_flash, 'high') == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted_ds_flash, 'high') == GATEWAY_MAX_TOKENS
 
     assert _motion_max_tokens(self_hosted_ds_chat, 'off') == 16384
     assert _motion_max_tokens(self_hosted_ds_chat, 'auto') == 32768
-    assert gateway_max_tokens(self_hosted_ds_chat, 'high') == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted_ds_chat, 'high') == GATEWAY_MAX_TOKENS
 
     assert _motion_max_tokens(openai_legacy, 'auto') == 32768
     assert _motion_max_tokens(openai_legacy, 'high') == 65536
     assert gateway_max_tokens(openai_legacy, 'high') == CHAT_MAX_TOKENS
+
+
+def test_gateway_budget_follows_the_declared_ceiling_and_the_admitted_floor():
+    from opendirector.integrations.chat_completions import (
+        CHAT_MAX_TOKENS,
+        GATEWAY_MAX_TOKENS,
+        gateway_chat_payload,
+        gateway_max_tokens,
+    )
+
+    self_hosted = {'url': 'http://localhost:8000/v1', 'modelId': 'reasoning-model', 'apiKey': ''}
+
+    assert gateway_max_tokens(self_hosted) == GATEWAY_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted, ceiling=16384) == 16384
+    assert gateway_max_tokens(self_hosted, ceiling=8192) == CHAT_MAX_TOKENS
+    assert gateway_max_tokens(self_hosted, ceiling=1024) == CHAT_MAX_TOKENS
+    assert gateway_chat_payload(self_hosted, [], ceiling=16384)['max_tokens'] == 16384
+    known = {'url': 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'modelId': 'qwen-plus'}
+    assert gateway_max_tokens(known, ceiling=65536) == CHAT_MAX_TOKENS
+
+
+def test_gateway_wait_follows_the_output_budget():
+    from opendirector.integrations.chat_completions import (
+        CHAT_MAX_TOKENS,
+        gateway_max_tokens,
+        gateway_wait_seconds,
+    )
+
+    self_hosted = {'url': 'http://localhost:8000/v1', 'modelId': 'reasoning-model', 'apiKey': ''}
+    assert gateway_wait_seconds(self_hosted) == 720
+    assert gateway_wait_seconds(self_hosted, ceiling=16384) == 360
+    assert gateway_wait_seconds(self_hosted, ceiling=8192) == 180
+    known = {'url': 'https://api.openai.com/v1', 'modelId': 'gpt-5'}
+    assert gateway_max_tokens(known) > CHAT_MAX_TOKENS
+    assert gateway_wait_seconds(known) == 180
+
+
+def test_refused_output_budget_falls_back_once_per_request(tmp_path):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        budget = body['max_tokens']
+        prompt = body['messages'][0]['content']
+        sent.append((prompt, budget))
+        if budget > 8192 and prompt == 'long prompt':
+            return httpx.Response(400, json={'error': {'message': 'prompt plus max_tokens exceeds context', 'type': 'invalid_request_error'}})
+        return httpx.Response(200, json={'text': 'ok'})
+
+    async def run():
+        gateway = ModelGateway({'modelId': 'small-context', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler))
+        assert gateway._wait_seconds() == 720
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                for prompt in ('long prompt', 'short prompt'):
+                    response = await client.post(url, headers={'Authorization': 'Bearer local-token'},
+                                                 json={'messages': [{'role': 'user', 'content': prompt}]})
+                    assert response.status_code == 200 and response.json() == {'text': 'ok'}
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [('long prompt', 32768), ('long prompt', 8192), ('short prompt', 32768)]
+        assert gateway._wait_seconds() == 720
+
+    asyncio.run(run())
+
+
+def test_refusal_at_or_below_the_admitted_budget_is_relayed_without_retry(tmp_path):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)['max_tokens'])
+        return httpx.Response(400, json={'error': 'bad request'})
+
+    async def run():
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://provider.invalid', 'authMode': 'none'},
+                               'auto', 'local-token', 'project', 'turn', httpx.MockTransport(handler), ceiling=8192)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                async with request(client, url) as response:
+                    assert response.status_code == 400
+                    await response.aread()
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [8192]
+
+    asyncio.run(run())
+
+
+def test_refusal_that_persists_at_the_admitted_budget_is_relayed_after_the_retry(tmp_path):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)['max_tokens'])
+        return httpx.Response(422, json={'detail': 'messages: unsupported content type'})
+
+    async def run():
+        trace = tmp_path / 'model.jsonl'
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler),
+                               trace_path=trace)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                async with request(client, url) as response:
+                    assert response.status_code == 422
+                    await response.aread()
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [32768, 8192]
+        assert gateway._wait_seconds() == 720
+        traced = records(tmp_path)
+        assert [record['event'] for record in traced] == [
+            'model.request', 'model.budget_retried', 'model.response', 'model.completed']
+        assert (traced[1]['status'], traced[1]['budget']) == (422, 8192)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('status', [400, 413, 422])
+def test_refused_output_budget_is_retried_for_request_rejection_statuses(tmp_path, status):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        budget = json.loads(request.content)['max_tokens']
+        sent.append(budget)
+        if budget > 8192:
+            return httpx.Response(status, json={'error': {'message': 'max_tokens exceeds the context window'}})
+        return httpx.Response(200, json={'text': 'ok'})
+
+    async def run():
+        trace = tmp_path / 'model.jsonl'
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler),
+                               trace_path=trace)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                response = await client.post(url, headers={'Authorization': 'Bearer local-token'},
+                                             json={'messages': [{'role': 'user', 'content': 'hello'}]})
+                assert response.status_code == 200 and response.json() == {'text': 'ok'}
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [32768, 8192]
+        traced = records(tmp_path)
+        assert [record['event'] for record in traced] == [
+            'model.request', 'model.budget_retried', 'model.response', 'model.completed']
+        assert (traced[1]['status'], traced[1]['budget']) == (status, 8192)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('status', [401, 403, 404, 408, 429, 500, 502, 503])
+def test_failures_unrelated_to_the_output_budget_are_not_retried(tmp_path, status):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)['max_tokens'])
+        return httpx.Response(status, json={'error': {'message': 'provider failure'}})
+
+    async def run():
+        trace = tmp_path / 'model.jsonl'
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler),
+                               trace_path=trace)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
+                async with request(client, url) as response:
+                    assert response.status_code == status
+                    assert json.loads(await response.aread()) == {'error': {'message': 'provider failure'}}
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [32768]
+        traced = records(tmp_path)
+        assert [record['event'] for record in traced] == ['model.request', 'model.response', 'model.completed']
+        assert traced[1]['status'] == status
+
+    asyncio.run(run())
+
+
+def test_refused_budget_retry_waits_only_as_long_as_the_admitted_budget(tmp_path, monkeypatch):
+    from opendirector.agent import model_gateway as gateway_module
+
+    monkeypatch.setattr(
+        gateway_module, 'gateway_wait_seconds',
+        lambda config, thinking=None, ceiling=None: 0.3 if ceiling == 8192 else 3.0,
+    )
+    sent = []
+
+    class Trickle(httpx.AsyncByteStream):
+        def __init__(self):
+            self.closed = False
+
+        async def __aiter__(self):
+            while not self.closed:
+                yield b'data: {"choices":[{"index":0,"delta":{"content":"."}}]}\n\n'
+                await asyncio.sleep(0.02)
+
+        async def aclose(self):
+            self.closed = True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        budget = json.loads(request.content)['max_tokens']
+        sent.append(budget)
+        if budget > 8192:
+            return httpx.Response(400, json={'error': {'message': 'max_tokens exceeds the context window'}})
+        return httpx.Response(200, headers={'content-type': 'text/event-stream'}, stream=Trickle())
+
+    async def run():
+        trace = tmp_path / 'model.jsonl'
+        gateway = ModelGateway({'modelId': 'fixture', 'url': 'http://localhost:8000/v1', 'apiKey': ''}, 'auto',
+                               'local-token', 'project', 'turn', httpx.MockTransport(handler),
+                               trace_path=trace)
+        server = await asyncio.start_server(gateway.connect, '127.0.0.1', 0)
+        try:
+            url = f'http://127.0.0.1:{server.sockets[0].getsockname()[1]}/chat/completions'
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            async with httpx.AsyncClient(trust_env=False, timeout=10) as client:
+                async with request(client, url) as response:
+                    assert response.status_code == 200
+                    with pytest.raises(httpx.RemoteProtocolError):
+                        await response.aread()
+            elapsed = loop.time() - started
+        finally:
+            server.close()
+            await server.wait_closed()
+            await asyncio.gather(*list(gateway.active))
+        assert sent == [32768, 8192]
+        assert elapsed < 1.5
+        traced = records(tmp_path)
+        assert [record['event'] for record in traced] == [
+            'model.request', 'model.budget_retried', 'model.response', 'model.error']
+        assert traced[-1]['error'] == 'TimeoutError'
+
+    asyncio.run(run())
 
 
 def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
@@ -298,6 +578,11 @@ def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
                 headers={'content-type': 'application/json'},
                 stream=Stream([b'{"error":"bad request"}']),
             ),
+            httpx.Response(
+                400,
+                headers={'content-type': 'application/json'},
+                stream=Stream([b'{"error":"bad request"}']),
+            ),
         ])
         async with gateway_server(tmp_path, lambda _: next(responses)) as (gateway, url):
             async with httpx.AsyncClient(trust_env=False, timeout=3) as client:
@@ -309,6 +594,7 @@ def test_sse_and_json_usage_observability_with_turn_summary(tmp_path):
             assert gateway.close() == summary
 
         rows = records(tmp_path)
+        assert [row['budget'] for row in rows if row['event'] == 'model.budget_retried'] == [8192]
         completed = [row for row in rows if row['event'] == 'model.completed']
         assert len(completed) == 3
         assert completed[0]['usage'] == {
