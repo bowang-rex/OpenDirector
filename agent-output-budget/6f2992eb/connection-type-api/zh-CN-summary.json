@@ -1,0 +1,87 @@
+{
+  "locale": "zh-CN",
+  "commit": "6f2992eb3963914e3f17b33911ce7e8732a30e99",
+  "steps": [
+    {
+      "step": "legacy record",
+      "value": {
+        "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": null
+      }
+    },
+    {
+      "step": "settings page for the legacy record",
+      "value": {
+        "connectionType": "api",
+        "note": "此连接在接入方式成为需要主动选择之前保存为自部署，对话网关仍按标准输出预算请求它。选择「自部署服务（vLLM / vLLM-Omni）」并保存后才会申请更大的预算。"
+      }
+    },
+    {
+      "step": "model api opt-in",
+      "value": {
+        "response": {
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": true
+        },
+        "stored": {
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": true
+        }
+      }
+    },
+    {
+      "step": "gateway receipt (opt-in)",
+      "value": {
+        "resolvedConnectionType": "self_hosted",
+        "resolvedMarker": true,
+        "markerInStoredFile": true,
+        "forwardedMaxTokens": 32768,
+        "waitSeconds": 720
+      }
+    },
+    {
+      "step": "settings page after the model api opt-in",
+      "value": {
+        "connectionType": "self_hosted",
+        "note": "自部署服务仅用于自己部署的服务：保存这一选择后，对话网关会为它申请更大的输出预算，直连自身地址而不走系统代理，并开启自动检查服务能力；已知的托管服务商地址保持原有预算。在此之前保存的连接保持标准输出预算，直到在这里选择「自部署服务」并保存。"
+      }
+    },
+    {
+      "step": "model api switch back without the field",
+      "value": {
+        "response": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        },
+        "stored": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        }
+      }
+    },
+    {
+      "step": "gateway receipt (api)",
+      "value": {
+        "resolvedConnectionType": "api",
+        "resolvedMarker": null,
+        "markerInStoredFile": false,
+        "forwardedMaxTokens": 8192,
+        "waitSeconds": 180
+      }
+    },
+    {
+      "step": "settings page after the model api switch back",
+      "value": {
+        "connectionType": "api",
+        "note": "自部署服务仅用于自己部署的服务：保存这一选择后，对话网关会为它申请更大的输出预算，直连自身地址而不走系统代理，并开启自动检查服务能力；已知的托管服务商地址保持原有预算。在此之前保存的连接保持标准输出预算，直到在这里选择「自部署服务」并保存。"
+      }
+    },
+    {
+      "step": "recording",
+      "value": "zh-CN-flow.webm"
+    }
+  ],
+  "projectId": "d5ae7ca1-dc07-42d5-97d4-30af7967b9e5",
+  "recording": "zh-CN-flow.webm"
+}

@@ -1,0 +1,115 @@
+{
+  "locale": "en-US",
+  "steps": [
+    {
+      "step": "legacy record",
+      "value": {
+        "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": null
+      }
+    },
+    {
+      "step": "legacy editor state",
+      "value": {
+        "connectionType": "api",
+        "note": "This connection was saved as self-hosted before the connection type became a choice made here, so the assistant gateway still asks it for the standard output budget. Select Self-hosted (vLLM / vLLM-Omni) and save to request the larger budget."
+      }
+    },
+    {
+      "step": "after selecting self-hosted",
+      "value": {
+        "connectionType": "self_hosted",
+        "note": "Self-hosted is for a service you run yourself. Saving that choice asks the assistant gateway for the larger output budget, reaches its own address without the system proxy and turns on automatic capability checks; a known hosted provider address keeps the budget it already has. A connection saved before this choice keeps the standard output budget until you select Self-hosted here and save."
+      }
+    },
+    {
+      "step": "save response",
+      "value": {
+        "status": 200,
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": true
+      }
+    },
+    {
+      "step": "stored after save",
+      "value": {
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": true,
+        "diskRow": {
+          "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+          "selfHostedOptIn": true
+        },
+        "diskService": {
+          "url": "http://127.0.0.1:12345/v1",
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": null
+        }
+      }
+    },
+    {
+      "step": "reopened editor state",
+      "value": {
+        "connectionType": "self_hosted",
+        "note": "Self-hosted is for a service you run yourself. Saving that choice asks the assistant gateway for the larger output budget, reaches its own address without the system proxy and turns on automatic capability checks; a known hosted provider address keeps the budget it already has. A connection saved before this choice keeps the standard output budget until you select Self-hosted here and save."
+      }
+    },
+    {
+      "step": "after selecting provider api",
+      "value": {
+        "connectionType": "api",
+        "note": "Self-hosted is for a service you run yourself. Saving that choice asks the assistant gateway for the larger output budget, reaches its own address without the system proxy and turns on automatic capability checks; a known hosted provider address keeps the budget it already has. A connection saved before this choice keeps the standard output budget until you select Self-hosted here and save."
+      }
+    },
+    {
+      "step": "switch back response",
+      "value": {
+        "status": 200,
+        "connectionType": "api",
+        "selfHostedOptIn": null
+      }
+    },
+    {
+      "step": "stored after switch back",
+      "value": {
+        "connectionType": "api",
+        "selfHostedOptIn": null,
+        "diskService": {
+          "url": "http://127.0.0.1:12345/v1",
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        }
+      }
+    },
+    {
+      "step": "reopened after switch back",
+      "value": {
+        "connectionType": "api",
+        "note": "Self-hosted is for a service you run yourself. Saving that choice asks the assistant gateway for the larger output budget, reaches its own address without the system proxy and turns on automatic capability checks; a known hosted provider address keeps the budget it already has. A connection saved before this choice keeps the standard output budget until you select Self-hosted here and save."
+      }
+    },
+    {
+      "step": "recording",
+      "value": "en-US-flow.webm"
+    },
+    {
+      "step": "model api patch without the field",
+      "value": {
+        "optedIn": {
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": true
+        },
+        "switched": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        },
+        "stored": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        }
+      }
+    }
+  ],
+  "projectId": "f2375e46-d338-40ce-a443-0df8f5b1ad0e",
+  "recording": "en-US-flow.webm"
+}

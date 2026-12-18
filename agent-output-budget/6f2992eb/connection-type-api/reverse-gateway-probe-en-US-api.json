@@ -1,0 +1,73 @@
+{
+  "commit": "6f2992eb3963914e3f17b33911ce7e8732a30e99",
+  "locale": "en-US",
+  "state": "api",
+  "python": "3.12.3",
+  "system": "Linux",
+  "machine": "aarch64",
+  "storedFile": {
+    "name": "models.json",
+    "bytes": 1470,
+    "holdsMarker": false
+  },
+  "storedRow": {
+    "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+    "modelId": "evidence-reasoning-model",
+    "providerId": "7a8b9c0d-1e2f-4a3b-8c9d-0e1f2a3b4c5d",
+    "connectionType": null,
+    "selfHostedOptInPresent": false,
+    "selfHostedOptIn": null
+  },
+  "storedService": {
+    "url": "http://127.0.0.1:12345/v1",
+    "connectionType": "api",
+    "authMode": "none",
+    "selfHostedOptInPresent": false,
+    "selfHostedOptIn": null
+  },
+  "resolved": {
+    "modelId": "evidence-reasoning-model",
+    "url": "http://127.0.0.1:12345/v1",
+    "connectionType": "api",
+    "protocol": "openai",
+    "authMode": "none",
+    "proxyMode": "direct",
+    "selfHostedOptInPresent": false,
+    "selfHostedOptIn": null
+  },
+  "forwardedMaxTokens": 8192,
+  "waitSeconds": 180.0,
+  "upstream": [
+    {
+      "path": "/v1/chat/completions",
+      "model": "evidence-reasoning-model",
+      "maxTokens": 8192,
+      "stream": true,
+      "receivedAt": 1797621135.5448933
+    }
+  ],
+  "client": {
+    "sentAt": 1797621135.4136934,
+    "endedAt": 1797621135.549855,
+    "statusLine": "HTTP/1.1 200 Response",
+    "bytes": 663,
+    "replySeen": true,
+    "doneSeen": true
+  },
+  "trace": [
+    {
+      "event": "model.request",
+      "maxTokens": 8192
+    },
+    {
+      "event": "model.response",
+      "status": 200,
+      "elapsedMs": 133
+    },
+    {
+      "event": "model.completed",
+      "elapsedMs": 136,
+      "forwardedBytes": 546
+    }
+  ]
+}

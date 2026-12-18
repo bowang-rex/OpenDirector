@@ -1,0 +1,115 @@
+{
+  "locale": "zh-CN",
+  "steps": [
+    {
+      "step": "legacy record",
+      "value": {
+        "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": null
+      }
+    },
+    {
+      "step": "legacy editor state",
+      "value": {
+        "connectionType": "api",
+        "note": "此连接在接入方式成为需要主动选择之前保存为自部署，对话网关仍按标准输出预算请求它。选择「自部署服务（vLLM / vLLM-Omni）」并保存后才会申请更大的预算。"
+      }
+    },
+    {
+      "step": "after selecting self-hosted",
+      "value": {
+        "connectionType": "self_hosted",
+        "note": "自部署服务仅用于自己部署的服务：保存这一选择后，对话网关会为它申请更大的输出预算，直连自身地址而不走系统代理，并开启自动检查服务能力；已知的托管服务商地址保持原有预算。在此之前保存的连接保持标准输出预算，直到在这里选择「自部署服务」并保存。"
+      }
+    },
+    {
+      "step": "save response",
+      "value": {
+        "status": 200,
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": true
+      }
+    },
+    {
+      "step": "stored after save",
+      "value": {
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": true,
+        "diskRow": {
+          "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+          "selfHostedOptIn": true
+        },
+        "diskService": {
+          "url": "http://127.0.0.1:12345/v1",
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": null
+        }
+      }
+    },
+    {
+      "step": "reopened editor state",
+      "value": {
+        "connectionType": "self_hosted",
+        "note": "自部署服务仅用于自己部署的服务：保存这一选择后，对话网关会为它申请更大的输出预算，直连自身地址而不走系统代理，并开启自动检查服务能力；已知的托管服务商地址保持原有预算。在此之前保存的连接保持标准输出预算，直到在这里选择「自部署服务」并保存。"
+      }
+    },
+    {
+      "step": "after selecting provider api",
+      "value": {
+        "connectionType": "api",
+        "note": "自部署服务仅用于自己部署的服务：保存这一选择后，对话网关会为它申请更大的输出预算，直连自身地址而不走系统代理，并开启自动检查服务能力；已知的托管服务商地址保持原有预算。在此之前保存的连接保持标准输出预算，直到在这里选择「自部署服务」并保存。"
+      }
+    },
+    {
+      "step": "switch back response",
+      "value": {
+        "status": 200,
+        "connectionType": "api",
+        "selfHostedOptIn": null
+      }
+    },
+    {
+      "step": "stored after switch back",
+      "value": {
+        "connectionType": "api",
+        "selfHostedOptIn": null,
+        "diskService": {
+          "url": "http://127.0.0.1:12345/v1",
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        }
+      }
+    },
+    {
+      "step": "reopened after switch back",
+      "value": {
+        "connectionType": "api",
+        "note": "自部署服务仅用于自己部署的服务：保存这一选择后，对话网关会为它申请更大的输出预算，直连自身地址而不走系统代理，并开启自动检查服务能力；已知的托管服务商地址保持原有预算。在此之前保存的连接保持标准输出预算，直到在这里选择「自部署服务」并保存。"
+      }
+    },
+    {
+      "step": "recording",
+      "value": "zh-CN-flow.webm"
+    },
+    {
+      "step": "model api patch without the field",
+      "value": {
+        "optedIn": {
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": true
+        },
+        "switched": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        },
+        "stored": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        }
+      }
+    }
+  ],
+  "projectId": "f9a21f46-1681-413c-ad86-ddd5a7bf8f5d",
+  "recording": "zh-CN-flow.webm"
+}

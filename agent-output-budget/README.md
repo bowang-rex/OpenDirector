@@ -295,3 +295,11 @@ the desktop shell, was used for the captures.
   user names, host names and keys: no match. Each PNG file holds only the
   `IHDR`, `IDAT` and `IEND` chunks and carries no metadata and no trailing
   bytes.
+
+## The connection type path on `6f2992eb`
+
+`6f2992eb/` holds the captures of the connection type path of a model service,
+taken on 2026-12-19 (UTC+8) on the commit `6f2992eb3963914e3f17b33911ce7e8732a30e99`: `connection-type/` for
+the path through the settings form and `connection-type-api/` for the switch
+back through the model API with the receipts of the model gateway.
+`6f2992eb/HARNESS.md` describes both sets.

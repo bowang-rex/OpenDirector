@@ -1,0 +1,87 @@
+{
+  "locale": "en-US",
+  "commit": "6f2992eb3963914e3f17b33911ce7e8732a30e99",
+  "steps": [
+    {
+      "step": "legacy record",
+      "value": {
+        "id": "3f0c1b7a-5d2e-4c8a-9b6f-1d2e3f4a5b6c",
+        "connectionType": "self_hosted",
+        "selfHostedOptIn": null
+      }
+    },
+    {
+      "step": "settings page for the legacy record",
+      "value": {
+        "connectionType": "api",
+        "note": "This connection was saved as self-hosted before the connection type became a choice made here, so the assistant gateway still asks it for the standard output budget. Select Self-hosted (vLLM / vLLM-Omni) and save to request the larger budget."
+      }
+    },
+    {
+      "step": "model api opt-in",
+      "value": {
+        "response": {
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": true
+        },
+        "stored": {
+          "connectionType": "self_hosted",
+          "selfHostedOptIn": true
+        }
+      }
+    },
+    {
+      "step": "gateway receipt (opt-in)",
+      "value": {
+        "resolvedConnectionType": "self_hosted",
+        "resolvedMarker": true,
+        "markerInStoredFile": true,
+        "forwardedMaxTokens": 32768,
+        "waitSeconds": 720
+      }
+    },
+    {
+      "step": "settings page after the model api opt-in",
+      "value": {
+        "connectionType": "self_hosted",
+        "note": "Self-hosted is for a service you run yourself. Saving that choice asks the assistant gateway for the larger output budget, reaches its own address without the system proxy and turns on automatic capability checks; a known hosted provider address keeps the budget it already has. A connection saved before this choice keeps the standard output budget until you select Self-hosted here and save."
+      }
+    },
+    {
+      "step": "model api switch back without the field",
+      "value": {
+        "response": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        },
+        "stored": {
+          "connectionType": "api",
+          "selfHostedOptIn": null
+        }
+      }
+    },
+    {
+      "step": "gateway receipt (api)",
+      "value": {
+        "resolvedConnectionType": "api",
+        "resolvedMarker": null,
+        "markerInStoredFile": false,
+        "forwardedMaxTokens": 8192,
+        "waitSeconds": 180
+      }
+    },
+    {
+      "step": "settings page after the model api switch back",
+      "value": {
+        "connectionType": "api",
+        "note": "Self-hosted is for a service you run yourself. Saving that choice asks the assistant gateway for the larger output budget, reaches its own address without the system proxy and turns on automatic capability checks; a known hosted provider address keeps the budget it already has. A connection saved before this choice keeps the standard output budget until you select Self-hosted here and save."
+      }
+    },
+    {
+      "step": "recording",
+      "value": "en-US-flow.webm"
+    }
+  ],
+  "projectId": "48a082e8-6f76-47af-bb7c-2931f9cebf84",
+  "recording": "en-US-flow.webm"
+}

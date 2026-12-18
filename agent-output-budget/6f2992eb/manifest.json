@@ -1,0 +1,274 @@
+[
+  {
+    "path": "HARNESS.md",
+    "bytes": 4114,
+    "sha256": "a10d636921d007bf1d0ff8f20c39fc8e0d4840aec51e8dbf5c3df679c2dd4459"
+  },
+  {
+    "path": "connection-type/en-US-01-legacy-marker-less.png",
+    "bytes": 94849,
+    "sha256": "9dcaaf6520afe1745c9bfdd118417a69de081183c877f369540f14db2d145a4a"
+  },
+  {
+    "path": "connection-type/en-US-02-legacy-advanced-settings.png",
+    "bytes": 45951,
+    "sha256": "59858194773895824bde1e0dd642611d338625a01fde91603d3329d8d30855a0"
+  },
+  {
+    "path": "connection-type/en-US-03-self-hosted-selected.png",
+    "bytes": 54080,
+    "sha256": "63ab1bf95345f2affb59ec184cf02c758086989f72010110d51c4d8653388315"
+  },
+  {
+    "path": "connection-type/en-US-04-after-save.png",
+    "bytes": 51422,
+    "sha256": "f31e88b34cab5ec8985ca81bfdbb35f303de03eeadb345baeba3fc1ff433de72"
+  },
+  {
+    "path": "connection-type/en-US-05-reopened-self-hosted.png",
+    "bytes": 103201,
+    "sha256": "cb4c2541364256cd66058947387be2e3293a95da78ba0d3b62fb4ae500e26c19"
+  },
+  {
+    "path": "connection-type/en-US-06-reopened-advanced-settings.png",
+    "bytes": 54085,
+    "sha256": "b0b0a4f41efc55a28d4c32a9cfda1113df66980f679e29f30fae46e5fb925eb9"
+  },
+  {
+    "path": "connection-type/en-US-07-provider-api-selected.png",
+    "bytes": 52022,
+    "sha256": "001a4340582c72fcb970a0d1f85119df8cad2d94681acf6739e36ae3cba530aa"
+  },
+  {
+    "path": "connection-type/en-US-08-after-switch-back.png",
+    "bytes": 51422,
+    "sha256": "f31e88b34cab5ec8985ca81bfdbb35f303de03eeadb345baeba3fc1ff433de72"
+  },
+  {
+    "path": "connection-type/en-US-09-reopened-provider-api.png",
+    "bytes": 101434,
+    "sha256": "4f672729a4692994e031e01bbef7f33ac8363c21dfb72bf219c49268d8d0c2da"
+  },
+  {
+    "path": "connection-type/en-US-flow.webm",
+    "bytes": 1301639,
+    "sha256": "807c43aaa15066954212753b0d401c00ccc08358ab848fb02305caf8ab6f30c3",
+    "ffprobe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "width": 1280,
+          "height": 800
+        }
+      ],
+      "format": {
+        "duration": "20.880000"
+      }
+    }
+  },
+  {
+    "path": "connection-type/en-US-summary.json",
+    "bytes": 4341,
+    "sha256": "b47ea9307bf06a0d39530504120573052b7a50c2b9a5beaad6a5fb8fbdb80a2e"
+  },
+  {
+    "path": "connection-type/zh-CN-01-legacy-marker-less.png",
+    "bytes": 102052,
+    "sha256": "c38cd18decb80fb8f5bec7e4db959f65b40e268f34de6b613d18d5b618faa11d"
+  },
+  {
+    "path": "connection-type/zh-CN-02-legacy-advanced-settings.png",
+    "bytes": 50344,
+    "sha256": "893cd509ecde9aa915126ade0594644636855bb404155772479e8966f0a9d057"
+  },
+  {
+    "path": "connection-type/zh-CN-03-self-hosted-selected.png",
+    "bytes": 61425,
+    "sha256": "5431083976bd7c0d8b545c65c8a2cad18bb95c5fd8a21f4e83fb9dc48dccdc9d"
+  },
+  {
+    "path": "connection-type/zh-CN-04-after-save.png",
+    "bytes": 50022,
+    "sha256": "bdd8e98ba1b61fa790d7c7ac0d56c7a9e4a14f5a87403376e6a534d9f115d7df"
+  },
+  {
+    "path": "connection-type/zh-CN-05-reopened-self-hosted.png",
+    "bytes": 113126,
+    "sha256": "bfdaf558a0fc2846edca785ac93bddf7eaca8bd35965ed27b8aaa8054acd5720"
+  },
+  {
+    "path": "connection-type/zh-CN-06-reopened-advanced-settings.png",
+    "bytes": 61437,
+    "sha256": "960fc42491ddc0b52d9a185a6226e4ee6c3c7dc307a1b021faa2e54c3a7e0086"
+  },
+  {
+    "path": "connection-type/zh-CN-07-provider-api-selected.png",
+    "bytes": 59377,
+    "sha256": "bc56c6789d7468befb3d5e81ee74ec96675eeb4e9a313c3683bcdea964d012ff"
+  },
+  {
+    "path": "connection-type/zh-CN-08-after-switch-back.png",
+    "bytes": 50022,
+    "sha256": "bdd8e98ba1b61fa790d7c7ac0d56c7a9e4a14f5a87403376e6a534d9f115d7df"
+  },
+  {
+    "path": "connection-type/zh-CN-09-reopened-provider-api.png",
+    "bytes": 110665,
+    "sha256": "cecca5890d06353037810dc111155a0508a0c17668adcc6386fdefa10d4951af"
+  },
+  {
+    "path": "connection-type/zh-CN-flow.webm",
+    "bytes": 1278317,
+    "sha256": "5718875157b2badf88aa56838ff21b4d60c4e98615cc4c59c1604a6b50b16759",
+    "ffprobe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "width": 1280,
+          "height": 800
+        }
+      ],
+      "format": {
+        "duration": "20.320000"
+      }
+    }
+  },
+  {
+    "path": "connection-type/zh-CN-summary.json",
+    "bytes": 4181,
+    "sha256": "29a4973600bdc89a199e87da6c23fa7dac341ce8e31ead786ac242cbcd5a9d17"
+  },
+  {
+    "path": "connection-type-api/en-US-01-legacy-record-details.png",
+    "bytes": 45951,
+    "sha256": "59858194773895824bde1e0dd642611d338625a01fde91603d3329d8d30855a0"
+  },
+  {
+    "path": "connection-type-api/en-US-01-legacy-record.png",
+    "bytes": 94849,
+    "sha256": "9dcaaf6520afe1745c9bfdd118417a69de081183c877f369540f14db2d145a4a"
+  },
+  {
+    "path": "connection-type-api/en-US-02-after-api-opt-in-details.png",
+    "bytes": 54085,
+    "sha256": "b0b0a4f41efc55a28d4c32a9cfda1113df66980f679e29f30fae46e5fb925eb9"
+  },
+  {
+    "path": "connection-type-api/en-US-02-after-api-opt-in.png",
+    "bytes": 102881,
+    "sha256": "c7a3908ce1c3d72f3703630a1eb638f30a55aaad86f11b368957411bfd7cb13a"
+  },
+  {
+    "path": "connection-type-api/en-US-03-after-api-switch-back-details.png",
+    "bytes": 52027,
+    "sha256": "5ef9620525dc653b534a94348811137b194cfeaf0541fdb291603c980ce6c892"
+  },
+  {
+    "path": "connection-type-api/en-US-03-after-api-switch-back.png",
+    "bytes": 101096,
+    "sha256": "2135f972fb7cc6dc8f56afb404314ed4116c05bb6c19ec137a3da40634cc8a58"
+  },
+  {
+    "path": "connection-type-api/en-US-flow.webm",
+    "bytes": 2032194,
+    "sha256": "4e1aaac0b918e87b66f50b07ab7103a2f72e11bc5e70e738fc3ecf8804b9b642",
+    "ffprobe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "width": 1280,
+          "height": 800
+        }
+      ],
+      "format": {
+        "duration": "26.920000"
+      }
+    }
+  },
+  {
+    "path": "connection-type-api/en-US-summary.json",
+    "bytes": 3031,
+    "sha256": "30f80b49a7f09b89e3a5b7559260f88b4b2916a838a2ab63cabc8fb2e59ba375"
+  },
+  {
+    "path": "connection-type-api/reverse-gateway-probe-en-US-api.json",
+    "bytes": 1705,
+    "sha256": "39d6870180e5515a19ef39abaf8b42d38fed2c411fdd68e67eb1b38048d42462"
+  },
+  {
+    "path": "connection-type-api/reverse-gateway-probe-en-US-opt-in.json",
+    "bytes": 1725,
+    "sha256": "2b4888afae3b6aadbaa910f91fc9194313e6dc526ca6814634cc350147d36a6e"
+  },
+  {
+    "path": "connection-type-api/reverse-gateway-probe-zh-CN-api.json",
+    "bytes": 1702,
+    "sha256": "4064107f77c87652515045118a985722013478fcf4ee235038bcdc2aff0aa504"
+  },
+  {
+    "path": "connection-type-api/reverse-gateway-probe-zh-CN-opt-in.json",
+    "bytes": 1724,
+    "sha256": "2899d5c43399bc910ccc939e8566a35004fd5181cd366df1aed6cacb15ee908a"
+  },
+  {
+    "path": "connection-type-api/zh-CN-01-legacy-record-details.png",
+    "bytes": 50344,
+    "sha256": "893cd509ecde9aa915126ade0594644636855bb404155772479e8966f0a9d057"
+  },
+  {
+    "path": "connection-type-api/zh-CN-01-legacy-record.png",
+    "bytes": 102052,
+    "sha256": "c38cd18decb80fb8f5bec7e4db959f65b40e268f34de6b613d18d5b618faa11d"
+  },
+  {
+    "path": "connection-type-api/zh-CN-02-after-api-opt-in-details.png",
+    "bytes": 61437,
+    "sha256": "960fc42491ddc0b52d9a185a6226e4ee6c3c7dc307a1b021faa2e54c3a7e0086"
+  },
+  {
+    "path": "connection-type-api/zh-CN-02-after-api-opt-in.png",
+    "bytes": 112627,
+    "sha256": "11322fbf15d70b6a0825fb2400eeb1d4d1f3e453e999f370d62d4f2a1cbd13b8"
+  },
+  {
+    "path": "connection-type-api/zh-CN-03-after-api-switch-back-details.png",
+    "bytes": 59377,
+    "sha256": "bc56c6789d7468befb3d5e81ee74ec96675eeb4e9a313c3683bcdea964d012ff"
+  },
+  {
+    "path": "connection-type-api/zh-CN-03-after-api-switch-back.png",
+    "bytes": 110665,
+    "sha256": "cecca5890d06353037810dc111155a0508a0c17668adcc6386fdefa10d4951af"
+  },
+  {
+    "path": "connection-type-api/zh-CN-flow.webm",
+    "bytes": 1656779,
+    "sha256": "1ff287aeb7b00d5dd7c6e1efebc7f7ce36af00c596828812c041d0b43c26d52f",
+    "ffprobe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "width": 1280,
+          "height": 800
+        }
+      ],
+      "format": {
+        "duration": "28.440000"
+      }
+    }
+  },
+  {
+    "path": "connection-type-api/zh-CN-summary.json",
+    "bytes": 2937,
+    "sha256": "d30823f1da89fc70fcbd3f549c7a82141d2a010b01541fdcd66cf73b3c4bfb9d"
+  },
+  {
+    "path": "environment.json",
+    "bytes": 245,
+    "sha256": "3ee561184396f2a29ad4c0df1654872a97134446a3a584b70e023dd1761da339"
+  }
+]
