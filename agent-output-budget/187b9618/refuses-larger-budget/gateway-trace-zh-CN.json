@@ -1,0 +1,48 @@
+[
+  {
+    "event": "model.request",
+    "requestId": "9ec8a649f5712a95",
+    "maxTokens": 32768,
+    "model": "output-budget-fixture",
+    "messageCount": 2,
+    "toolCount": 3,
+    "stream": true
+  },
+  {
+    "event": "model.budget_retried",
+    "requestId": "9ec8a649f5712a95",
+    "status": 400,
+    "budget": 8192
+  },
+  {
+    "event": "model.response",
+    "requestId": "9ec8a649f5712a95",
+    "status": 200,
+    "elapsedMs": 107
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9ec8a649f5712a95"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9ec8a649f5712a95"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9ec8a649f5712a95"
+  },
+  {
+    "event": "model.reasoning",
+    "requestId": "9ec8a649f5712a95"
+  },
+  {
+    "event": "model.completed",
+    "requestId": "9ec8a649f5712a95",
+    "elapsedMs": 2615
+  },
+  {
+    "event": "turn.usage",
+    "requestId": "summary"
+  }
+]

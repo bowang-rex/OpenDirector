@@ -1,0 +1,13 @@
+{
+  "consoleErrors": [],
+  "opencodeEvents": [
+    {
+      "type": "step_start",
+      "reason": null
+    },
+    {
+      "type": "step_finish",
+      "reason": "length"
+    }
+  ]
+}
