@@ -118,6 +118,33 @@ streaming crashed during H3 sampling on an 8 GB RTX 5060, while the estimate
 path completes the same job; the threshold can be overridden with
 `OPENDIRECTOR_LOCAL_H3_ARGS`.
 
+## Remote ComfyUI servers
+
+A video connection with protocol `comfyui` and model ID `minimax-h3-lite` can
+point at any http(s) ComfyUI server, including an existing instance on
+`127.0.0.1`. It works with ComfyUI and does not download ComfyUI source or
+weights to the client. The server must provide the stock MiniMax H3 nodes and
+place the model files in ComfyUI's `diffusion_models`, `text_encoders`, `vae`
+and `loras` folders. The server's ComfyUI version does not need to match the
+managed 0.47.0 runtime; a different version is reported as a warning.
+
+Saving a remote connection and starting a generation both query
+`/system_stats`, then try to confirm the required model files from `/models`
+and `/models/{folder}`. If the server cannot list them, OpenDirector logs a
+warning that the files cannot be confirmed instead of blocking the connection.
+A missing file, unreachable server, rejected token, rejected prompt or timed-out
+job returns a distinct error code: `comfy_remote_model`, `comfy_remote_unreachable`,
+`comfy_remote_auth`, `comfy_remote_prompt`, `comfy_remote_failed`,
+`comfy_remote_timeout` or `comfy_remote_url`.
+
+Generation uploads reference or frame images through `/upload/image`, submits
+the same H3 workflow through `/prompt`, polls `/history/{prompt_id}` and
+downloads the result from `/view`. When the connection uses token
+authentication, OpenDirector sends `X-OpenDirector-Token` with that
+connection's own token. Credentials saved for other hosts are never forwarded.
+Remote connections are not listed as managed deployments on the Local models
+page and do not offer local install, start or stop actions.
+
 ## Install location
 
 The install dialog exposes the managed root. The Browse button opens the native

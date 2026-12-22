@@ -8,12 +8,14 @@ import time
 from urllib.parse import urlsplit
 
 from opendirector.domain.input_rules import input_rules
-from opendirector.domain.providers.model_connection import connection_fields, connection_key, model_fields
+from opendirector.domain.providers.model_connection import connection_fields, connection_key, connection_url_matches, model_fields
 from opendirector.domain.projects import ProjectError
 from opendirector.integrations.chat_completions import ChatCompletions, chat_payload
 from opendirector.integrations.model_capabilities import read_service_models, read_video_capabilities
 from opendirector.application.providers.model_availability import ModelAvailability, requests_for
 from opendirector.application.providers.tool_models import TOOL_MODELS
+from opendirector.local_h3 import remote as comfy_remote
+from opendirector.local_h3.errors import LocalH3Error
 
 
 AGENT_TEST_TIMEOUT_SECONDS = 30
@@ -66,10 +68,45 @@ def _matches_tool(capability, config):
 class ModelCatalog:
     """Saved model configuration plus read-only service probes."""
 
-    def __init__(self, configs, tester=None, availability=None):
+    def __init__(self, configs, tester=None, availability=None, transport=None):
         self.configs = configs
         self.tester = tester or ChatCompletions()
         self.availability = availability or ModelAvailability(configs)
+        self.transport = transport
+
+    def _existing_config(self, config_id, kind):
+        if not config_id:
+            return None
+        try:
+            return self.configs.resolve(str(config_id), kind)
+        except ProjectError:
+            return None
+
+    def _validate_remote_comfy(self, kind, url, model_id, api_key, *, connection_type='api',
+                               protocol=None, auth_mode=None, video_adapter=None,
+                               local_capabilities=None, existing=None):
+        try:
+            connection = connection_fields(kind, connection_type, protocol, auth_mode, None)
+        except ProjectError:
+            return
+        if not all(isinstance(value, str) for value in (url, model_id, api_key)):
+            return
+        config = {'kind': kind, 'url': url.strip(), 'modelId': model_id.strip(), 'apiKey': api_key.strip(),
+                  'connectionType': connection['connectionType'], 'protocol': connection['protocol'],
+                  'authMode': connection['authMode'], 'videoAdapter': video_adapter or 'auto',
+                  'localCapabilities': local_capabilities}
+        if existing:
+            if config['localCapabilities'] is None:
+                config['localCapabilities'] = existing.get('localCapabilities')
+            if (config['authMode'] != 'none' and not config['apiKey']
+                    and connection_url_matches(config['url'], existing['url'])):
+                config['apiKey'] = existing['apiKey']
+        if not comfy_remote.is_remote(config):
+            return
+        try:
+            comfy_remote.validate(config, transport=self.transport)
+        except LocalH3Error as error:
+            raise ProjectError(str(error), error.status, code=error.code) from None
 
     def list(self):
         return self.availability.catalog()
@@ -85,9 +122,24 @@ class ModelCatalog:
         return self.availability.model(config)
 
     def save(self, kind, url, model_id, api_key, config_id=None, **options):
+        existing = self._existing_config(config_id, kind)
+        self._validate_remote_comfy(
+            kind, url, model_id, api_key,
+            connection_type=options.get('connection_type', 'api'),
+            protocol=options.get('protocol'), auth_mode=options.get('auth_mode'),
+            video_adapter=options.get('video_adapter'),
+            local_capabilities=options.get('local_capabilities'), existing=existing)
         return self.configs.save(kind, url, model_id, api_key, config_id, **options)
 
     def save_many(self, kind, url, model_ids, api_key, config_id=None, **options):
+        existing = self._existing_config(config_id, kind)
+        for model_id in model_ids:
+            self._validate_remote_comfy(
+                kind, url, model_id, api_key,
+                connection_type=options.get('connection_type', 'api'),
+                protocol=options.get('protocol'), auth_mode=options.get('auth_mode'),
+                video_adapter=options.get('video_adapter'),
+                local_capabilities=options.get('local_capabilities'), existing=existing)
         return self.configs.save_many(kind, url, model_ids, api_key, config_id, **options)
 
     def delete(self, config_id):
@@ -116,6 +168,11 @@ class ModelCatalog:
 
     def save_connection(self, entries, url, api_key, *, connection_type='api', auth_mode=None, proxy_mode=None,
                         capability_auto_check=None, provider_id=None, request_id=None, previous_request_id=None):
+        for entry in entries:
+            for model_id in entry.get('modelIds') or ():
+                self._validate_remote_comfy(
+                    entry['kind'], url, model_id, api_key, connection_type=connection_type,
+                    protocol=entry.get('protocol'), auth_mode=auth_mode)
         return self.configs.save_connection(url, api_key, entries, connection_type=connection_type,
                                             auth_mode=auth_mode, proxy_mode=proxy_mode,
                                             capability_auto_check=capability_auto_check, provider_id=provider_id,

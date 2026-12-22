@@ -100,6 +100,7 @@ export const models = {
   "models.localH3.removeNothing": "Select at least one item.",
   "models.localH3.close": "Close",
   "models.localH3.provider": "Local model",
+  "models.localH3.remoteProvider": "Remote H3 (ComfyUI)",
   "models.protocolOption.comfyuiImage": "Local image (ComfyUI)",
   "models.protocolOption.comfyuiLocal": "Local H3 (ComfyUI)",
   "models.service.urlPlaceholder": "Enter your service's API base URL",

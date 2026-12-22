@@ -30,6 +30,8 @@ Cards and list rows use the publisher avatar bundled with the app. If no avatar 
 
 On Windows x64, open **MiniMax H3 Lite** to select video modes, review the hardware check, and accept the license before downloading. The service can run before a workflow loads the weights. See [Local H3](../development/local-h3-runtime.md).
 
+To use an existing ComfyUI server instead, add a video model connection with protocol **Local H3 (ComfyUI)**, model ID `minimax-h3-lite`, and the server's http(s) address. Remote servers need the MiniMax H3 nodes and model files but no local installation or fixed ComfyUI version. See [Remote ComfyUI servers](../development/local-h3-runtime.md#remote-comfyui-servers).
+
 ## Deployment and service logs
 
 Open **Installation details** during setup or **Logs** in **Deployments**. After the service starts, open **Service logs**. Scroll up to pause automatic scrolling. Select **Jump to latest** to resume.

@@ -99,6 +99,26 @@ python -m opendirector.local_h3.cli install --accept-license --capabilities t2v,
 DynamicVRAM 流式加载会在 H3 采样阶段崩溃，估算路径可以完成同一任务；阈值可用
 `OPENDIRECTOR_LOCAL_H3_ARGS` 覆盖。
 
+## 连接远程 ComfyUI
+
+协议为 `comfyui`、模型 ID 为 `minimax-h3-lite` 的视频连接可以指向任意 http(s)
+ComfyUI 服务，包括 `127.0.0.1` 上已有实例。客户端不需要下载 ComfyUI 源码或权重；
+远端需提供 ComfyUI 原生 MiniMax H3 节点，并把模型文件放在 ComfyUI 的
+`diffusion_models`、`text_encoders`、`vae` 和 `loras` 目录。远端 ComfyUI 版本不必
+等于托管的 0.47.0，版本不同只提示警告。
+
+保存远程连接和开始生成时都会查询 `/system_stats`，再通过 `/models` 与
+`/models/{folder}` 尝试确认所需模型文件。远端无法列举模型时，OpenDirector 会在
+日志中提示无法确认文件，而不是阻断连接。缺少文件、无法连接、令牌被拒、请求被拒
+或任务超时分别返回独立错误码：`comfy_remote_model`、`comfy_remote_unreachable`、
+`comfy_remote_auth`、`comfy_remote_prompt`、`comfy_remote_failed`、
+`comfy_remote_timeout` 或 `comfy_remote_url`。
+
+生成时通过 `/upload/image` 上传参考图或首尾帧，用 `/prompt` 提交相同的 H3 工作流，
+轮询 `/history/{prompt_id}`，再从 `/view` 下载结果。连接使用令牌鉴权时，只发送该
+连接自己的 `X-OpenDirector-Token`，不会转发为其他主机保存的凭据。远程连接不会
+出现在「本地模型」页的托管部署中，也不提供本地安装、启动或停止操作。
+
 ## 安装位置
 
 安装弹窗里可以修改托管目录。「浏览」按钮会在 API 所在机器上打开 Windows 原生文件夹

@@ -465,7 +465,8 @@ def test_model_list_reports_stopped_local_runtime(tmp_path, monkeypatch):
     with TestClient(create_app(), headers={'x-opendirector-request': '1'}) as client:
         saved = client.post('/api/model-configs', json={
             'kind': 'video', 'url': 'http://127.0.0.1:18999', 'modelId': 'minimax-h3-lite',
-            'connectionType': 'self_hosted', 'protocol': 'comfyui', 'authMode': 'none'})
+            'connectionType': 'self_hosted', 'protocol': 'comfyui', 'authMode': 'none',
+            'localCapabilities': ['t2v', 'i2v', 'flf2v']})
         assert saved.status_code == 200
         rows = client.get('/api/model-configs').json()
         local = next(item for item in rows if item['protocol'] == 'comfyui')

@@ -12,6 +12,7 @@ from opendirector.domain.projects import ProjectError
 from opendirector.domain.providers.local_models import local_error
 from opendirector.integrations.reference_inputs import generation_references
 from opendirector.local_h3 import moss
+from opendirector.local_h3 import remote as comfy_remote
 from opendirector.local_h3.moss_runtime import MossManager
 from opendirector.local_h3.client import ComfyUIClient
 from opendirector.local_h3.errors import LocalH3Error
@@ -60,6 +61,12 @@ class ComfyLocalGeneration(_ComfyGeneration):
     def validate(self, kind, config):
         if kind != 'video':
             raise ProjectError('本地 H3 只用于视频生成。', 409, code='local_h3_kind')
+        if comfy_remote.is_remote(config):
+            try:
+                comfy_remote.validate(config, transport=self.transport)
+            except LocalH3Error as error:
+                raise ProjectError(str(error), error.status, code=error.code) from None
+            return
         if not self._status()['installed']:
             raise ProjectError('本地 H3 运行时尚未安装。', 409, code='local_h3_not_installed')
 
@@ -76,6 +83,8 @@ class ComfyLocalGeneration(_ComfyGeneration):
         return first, last
 
     async def generate(self, config, task, submitted, *, result_ready=None):
+        if comfy_remote.is_remote(config):
+            return await self._generate_remote(config, task, submitted)
         status = self._status()
         if not status['installed']:
             raise ProjectError('本地 H3 运行时尚未安装。', 409, code='local_h3_not_installed')
@@ -110,6 +119,31 @@ class ComfyLocalGeneration(_ComfyGeneration):
             raise ProjectError(str(error), 502, code=error.code) from None
         return 'mp4', result['data']
 
+    async def _generate_remote(self, config, task, submitted):
+        prepared = await asyncio.to_thread(generation_references, self.store, task, config)
+        parameters = task['parameters']
+        size = str(parameters.get('size') or '').lower()
+        width, height = (int(part) for part in size.split('x', 1)) if 'x' in size else (864, 480)
+        mode = task.get('videoMode', 'first_frame')
+        external_id = task.get('externalTaskId')
+        options = dict(
+            prompt=prepared['prompt'], width=width, height=height,
+            seconds=float(parameters.get('duration') or 5.0),
+            seed=parameters.get('seed'), turbo=bool(parameters.get('turbo', True)),
+            steps=parameters.get('steps'), mode=mode,
+            on_submitted=None if external_id else submitted, poll=self.poll_interval,
+            transport=self.transport, resume_prompt_id=external_id)
+        try:
+            if mode == 'reference':
+                options['reference_images'] = [self._decode(uri, index)
+                                               for index, uri in enumerate((prepared.get('images') or [])[:9], 1)]
+            else:
+                options['first_frame'], options['last_frame'] = self._frames(prepared)
+            result = await comfy_remote.generate(config, **options)
+        except LocalH3Error as error:
+            raise ProjectError(str(error), error.status, code=error.code) from None
+        return 'mp4', result['data']
+
     @staticmethod
     def _decode(uri: str, index: int) -> tuple[str, bytes]:
         name, data = _decode_frame(uri, index)
@@ -119,8 +153,10 @@ class ComfyLocalGeneration(_ComfyGeneration):
         if not external_id:
             return 'not-ready'
         try:
-            return 'accepted' if await self._client().cancel(external_id) else 'not-ready'
-        except (LocalH3Error, LookupError, ProjectError):
+            client = (comfy_remote.remote_client(config, transport=self.transport)
+                      if comfy_remote.is_remote(config) else self._client())
+            return 'accepted' if await client.cancel(external_id) else 'not-ready'
+        except (LocalH3Error, LookupError, ProjectError, httpx.HTTPError):
             return 'not-ready'
 
 

@@ -21,6 +21,13 @@ LOCAL_H3_MESSAGES_ZH = {
     'local_h3_timeout': '本地 H3 运行时在 {seconds} 秒内没有就绪。',
     'local_h3_prompt': 'ComfyUI 拒绝了这次生成请求：{detail}',
     'local_h3_generation': '本地 H3 生成失败：{detail}',
+    'comfy_remote_url': '远端 ComfyUI 地址无效：{detail}',
+    'comfy_remote_unreachable': '无法连接远端 ComfyUI：{detail}',
+    'comfy_remote_auth': '远端 ComfyUI 拒绝了鉴权：{detail}',
+    'comfy_remote_model': '远端 ComfyUI 缺少模型文件：{detail}',
+    'comfy_remote_prompt': '远端 ComfyUI 拒绝了这次生成请求：{detail}',
+    'comfy_remote_failed': '远端 ComfyUI 生成失败：{detail}',
+    'comfy_remote_timeout': '远端 ComfyUI 生成超时：{detail}',
 }
 
 LOCAL_H3_MESSAGES_EN = {
@@ -45,6 +52,13 @@ LOCAL_H3_MESSAGES_EN = {
     'local_h3_uninstall_empty': 'Select at least one local model item to remove.',
     'local_h3_path': 'That install path cannot be used: {detail}',
     'local_h3_folder_picker': 'The folder picker could not be opened: {detail}',
+    'comfy_remote_url': 'The remote ComfyUI address is invalid: {detail}',
+    'comfy_remote_unreachable': 'Could not reach the remote ComfyUI server: {detail}',
+    'comfy_remote_auth': 'The remote ComfyUI server rejected authentication: {detail}',
+    'comfy_remote_model': 'The remote ComfyUI server is missing model files: {detail}',
+    'comfy_remote_prompt': 'The remote ComfyUI server rejected the generation request: {detail}',
+    'comfy_remote_failed': 'Remote ComfyUI generation failed: {detail}',
+    'comfy_remote_timeout': 'The remote ComfyUI server timed out: {detail}',
 }
 
 

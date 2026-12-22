@@ -30,6 +30,8 @@
 
 在 Windows x64 上打开 **MiniMax H3 Lite**，选择视频模式，检查设备并确认许可后下载。服务启动后，工作流会在执行时加载权重。详见[本地 H3](../development/local-h3-runtime.zh-CN.md)。
 
+也可以连接已有的 ComfyUI 服务：添加协议为 **本地 H3（ComfyUI）**、模型 ID 为 `minimax-h3-lite`、地址为服务 http(s) 地址的视频模型连接。远端需要提供 MiniMax H3 节点与模型文件，无需本地安装，也不要求固定 ComfyUI 版本。详见[连接远程 ComfyUI](../development/local-h3-runtime.zh-CN.md#连接远程-comfyui)。
+
 ## 在 Linux 上部署 GPU 模型
 
 打开**设置 → 模型接入 → 本地模型**，在**推理引擎**中选择 **vLLM-Omni · CUDA → 查看模型**。其他平台也可浏览这些模型。运行模型需要 Linux x86_64 主机、glibc 2.31 或更高版本、兼容 CUDA 13 的 NVIDIA 驱动和至少 24 GiB 显存的单张显卡。启动图片模型需 16 GiB 空闲显存，音频模型需 8 GiB。

@@ -320,3 +320,25 @@ def test_another_window_is_not_reported_as_busy_storage() -> None:
     assert localized_error(request("zh-CN"), chinese=chinese, status=409, code="project_open_elsewhere") == chinese
     english = localized_error(request("en-US"), chinese=chinese, status=409, code="project_open_elsewhere")
     assert "another window" in english and "busy" not in english
+
+
+def test_remote_comfy_errors_are_localized_by_code() -> None:
+    cases = [
+        ("comfy_remote_url", 422, "远端 ComfyUI 地址无效：detail",
+         "Enter a valid http(s) address for the remote ComfyUI server."),
+        ("comfy_remote_unreachable", 502, "无法连接远端 ComfyUI：detail",
+         "Could not reach the remote ComfyUI server. Check the address, network, and that ComfyUI is running."),
+        ("comfy_remote_auth", 409, "远端 ComfyUI 拒绝了鉴权：detail",
+         "The remote ComfyUI server rejected the token. Check the connection token."),
+        ("comfy_remote_model", 409, "远端 ComfyUI 缺少模型文件：detail",
+         "The remote ComfyUI server is missing required MiniMax H3 model files."),
+        ("comfy_remote_prompt", 502, "远端 ComfyUI 拒绝了这次生成请求：detail",
+         "The remote ComfyUI server rejected the generation request."),
+        ("comfy_remote_failed", 502, "远端 ComfyUI 生成失败：detail",
+         "Remote ComfyUI generation failed."),
+        ("comfy_remote_timeout", 504, "远端 ComfyUI 生成超时：detail",
+         "The remote ComfyUI server timed out. Check the server load and try again."),
+    ]
+    for code, status, chinese, english in cases:
+        assert localized_error(request("zh-CN"), chinese=chinese, status=status, code=code) == chinese
+        assert localized_error(request("en-US"), chinese=chinese, status=status, code=code) == english

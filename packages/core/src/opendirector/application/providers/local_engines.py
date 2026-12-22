@@ -17,6 +17,7 @@ from opendirector.local_h3 import catalog, moss
 from opendirector.local_h3.errors import LocalH3Error
 from opendirector.local_h3.manager import LocalH3Manager
 from opendirector.local_h3.moss_runtime import MossManager
+from opendirector.local_h3.remote import is_managed, is_remote
 
 
 logger = logging.getLogger(__name__)
@@ -262,14 +263,12 @@ class ComfyEngine:
         return {key: value[key] for key in ('step', 'artifact', 'downloaded', 'total', 'percent') if key in value}
 
     def recipe_for_config(self, config: dict[str, object]) -> str | None:
-        if (config.get('protocol') == 'comfyui' and config.get('kind') == 'video'
-                and config.get('modelId') == catalog.MODEL_ID and config.get('localCapabilities')
-                and urlsplit(config['url']).hostname == '127.0.0.1'):
+        if is_managed(config) or is_remote(config):
             return self.recipes()[0].id
         return None
 
     def connections(self) -> list[dict[str, object]]:
-        return [item for item in self.configs.list() if self.recipe_for_config(item)]
+        return [item for item in self.configs.list() if is_managed(item)]
 
     def check_idle(self) -> None:
         if self.installing or any(
@@ -443,6 +442,9 @@ class MossEngine(ComfyEngine):
                 and urlsplit(config['url']).hostname == '127.0.0.1' and self.recipes()):
             return moss.RECIPE_ID
         return None
+
+    def connections(self) -> list[dict[str, object]]:
+        return [item for item in self.configs.list() if self.recipe_for_config(item)]
 
     async def deployment(self, recipe_id: str) -> dict[str, object] | None:
         if not self.installing and not self.failure and self.manager.removed:

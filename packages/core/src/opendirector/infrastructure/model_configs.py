@@ -350,7 +350,7 @@ class ModelConfigs:
                     auth_mode=None, proxy_mode=None, video_adapter=None, video_capabilities=None,
                     input_modalities=None, model_options=None, capabilities_supplied=False,
                     capability_auto_check=None, provider_id=None, storage=None, next_labs_token=None,
-                    append_only=False) -> tuple[list[dict], list[dict]]:
+                    append_only=False, local_capabilities=None) -> tuple[list[dict], list[dict]]:
         if capability_auto_check is not None and type(capability_auto_check) is not bool:
             raise ProjectError('自动能力检查设置必须为布尔值。')
         if kind not in MODEL_KINDS or not 1 <= len(model_ids) <= 200:
@@ -427,6 +427,11 @@ class ModelConfigs:
             caps = options.get('videoCapabilities', video_capabilities if capabilities_supplied or video_capabilities is not None else (old or {}).get('videoCapabilities'))
             caps = _deployment_capabilities(old, item, caps)
             item['videoCapabilities'] = check_video_config(kind, connection['protocol'], item['videoAdapter'], caps, item['modelId'])
+            local = local_capabilities if local_capabilities is not None else (old or {}).get('localCapabilities')
+            if local is not None:
+                if not isinstance(local, (list, tuple)) or not all(isinstance(value, str) for value in local):
+                    raise ProjectError('本地模型能力配置无效。', 409, code='local_h3_capabilities')
+                item['localCapabilities'] = list(dict.fromkeys(local))
             _validate_model(item)
             saved.append(item)
         if append_only:
@@ -451,11 +456,12 @@ class ModelConfigs:
                   auth_mode=None, proxy_mode=None, video_adapter=None, video_capabilities=None,
                   input_modalities=None, model_options=None, capabilities_supplied=False,
                   capability_auto_check=None, provider_id=None, storage=None, next_labs_token=None,
-                  append_only=False) -> list[dict]:
+                  append_only=False, local_capabilities=None) -> list[dict]:
         with self.lock:
             models = self._read()
             updated, saved = self._apply_many(
                 models, kind, url, model_ids, api_key, config_id,
+                local_capabilities=local_capabilities,
                 connection_type=connection_type, protocol=protocol, auth_mode=auth_mode,
                 proxy_mode=proxy_mode, video_adapter=video_adapter,
                 video_capabilities=video_capabilities, input_modalities=input_modalities,

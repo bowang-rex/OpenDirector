@@ -15,20 +15,33 @@ VIDEO_SUFFIXES = ('.mp4', '.webm', '.mkv', '.mov')
 
 
 class ComfyUIClient:
-    def __init__(self, base_url: str, *, client: httpx.AsyncClient | None = None, token: str = ''):
+    def __init__(self, base_url: str, *, client: httpx.AsyncClient | None = None, token: str = '',
+                 transport: httpx.AsyncBaseTransport | None = None,
+                 error_code: str = 'local_h3_generation', timeout_code: str | None = None,
+                 prompt_code: str = 'local_h3_prompt', auth_code: str | None = None):
         self.base_url = base_url.rstrip('/')
         self._client = client
         self.token = token
+        self.transport = transport
+        self.error_code = error_code
+        self.timeout_code = timeout_code or error_code
+        self.prompt_code = prompt_code
+        self.auth_code = auth_code
 
     def _headers(self) -> dict:
         return {'X-OpenDirector-Token': self.token} if self.token else {}
+
+    def _auth_error(self, response: httpx.Response) -> None:
+        if self.auth_code and response.status_code in (401, 403):
+            raise LocalH3Error(self.auth_code, detail=str(response.status_code))
 
     @asynccontextmanager
     async def _session(self):
         if self._client is not None:
             yield self._client
             return
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10), trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10), trust_env=False,
+                                     transport=self.transport) as client:
             yield client
 
     async def system_stats(self) -> dict:
@@ -42,8 +55,9 @@ class ComfyUIClient:
             response = await client.post(f'{self.base_url}/upload/image',
                                          files={'image': (filename, data, 'application/octet-stream')},
                                          data={'overwrite': 'true'}, headers=self._headers())
+            self._auth_error(response)
             if response.status_code >= 400:
-                raise LocalH3Error('local_h3_prompt', detail=response.text[:300])
+                raise LocalH3Error(self.prompt_code, detail=response.text[:300])
             value = response.json()
             subfolder = value.get('subfolder') or ''
             name = value.get('name') or filename
@@ -53,20 +67,22 @@ class ComfyUIClient:
         async with self._session() as client:
             response = await client.post(f'{self.base_url}/prompt',
                                          json={'prompt': prompt, 'client_id': client_id}, headers=self._headers())
+            self._auth_error(response)
             if response.status_code >= 400:
                 try:
                     detail = json.dumps(response.json().get('node_errors') or response.json())[:400]
                 except (ValueError, AttributeError):
                     detail = response.text[:400]
-                raise LocalH3Error('local_h3_prompt', detail=detail)
+                raise LocalH3Error(self.prompt_code, detail=detail)
             prompt_id = response.json().get('prompt_id')
             if not isinstance(prompt_id, str) or not prompt_id:
-                raise LocalH3Error('local_h3_prompt', detail='missing prompt_id')
+                raise LocalH3Error(self.prompt_code, detail='missing prompt_id')
             return prompt_id
 
     async def history(self, prompt_id: str) -> dict | None:
         async with self._session() as client:
             response = await client.get(f'{self.base_url}/history/{prompt_id}', headers=self._headers())
+            self._auth_error(response)
             response.raise_for_status()
             return (response.json() or {}).get(prompt_id)
 
@@ -78,17 +94,18 @@ class ComfyUIClient:
             if entry:
                 status = entry.get('status') or {}
                 if status.get('status_str') == 'error':
-                    raise LocalH3Error('local_h3_generation', detail=_error_text(status))
+                    raise LocalH3Error(self.error_code, detail=_error_text(status))
                 if status.get('completed'):
                     return entry
             await asyncio.sleep(poll)
-        raise LocalH3Error('local_h3_generation', detail='timeout')
+        raise LocalH3Error(self.timeout_code, detail='timeout')
 
     async def view(self, filename: str, subfolder: str = '', folder: str = 'output') -> bytes:
         async with self._session() as client:
             response = await client.get(f'{self.base_url}/view',
                                         params={'filename': filename, 'subfolder': subfolder, 'type': folder},
                                      headers=self._headers())
+            self._auth_error(response)
             response.raise_for_status()
             return response.content
 
@@ -100,8 +117,9 @@ class ComfyUIClient:
         """Cancel exactly one job; queued jobs are dequeued, running ones interrupted."""
         async with self._session() as client:
             response = await client.post(f'{self.base_url}/api/jobs/{prompt_id}/cancel', headers=self._headers())
+            self._auth_error(response)
             if response.status_code >= 400:
-                raise LocalH3Error('local_h3_generation', detail=response.text[:300])
+                raise LocalH3Error(self.error_code, detail=response.text[:300])
             return bool((response.json() or {}).get('cancelled'))
 
 

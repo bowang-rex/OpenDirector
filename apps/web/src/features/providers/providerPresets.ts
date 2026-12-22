@@ -538,7 +538,11 @@ export function providerOptions(
 
 export function providerLabel(model: ModelConfig) {
   if (model.protocol === "comfyui") {
-    return getActiveLocale() === "en-US" ? "Local model" : "本地模型";
+    return tNow(
+      model.localCapabilities?.length
+        ? "models.localH3.provider"
+        : "models.localH3.remoteProvider",
+    );
   }
   const presetId = providerPresetFor(model);
   if (presetId === "bailian-beijing") {

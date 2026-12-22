@@ -1526,6 +1526,37 @@ test("Row Outcome — rowOutcome / value", () => {
   }
 });
 
+test("Provider Presets — ComfyUI H3 labels distinguish remote servers from the managed local runtime", () => {
+  const previous = getActiveLocale();
+  try {
+    for (const [locale, localLabel, remoteLabel] of [
+      ["zh-CN", "本地模型", "远程 H3（ComfyUI）"],
+      ["en-US", "Local model", "Remote H3 (ComfyUI)"],
+    ] as const) {
+      setActiveLocale(locale);
+      const managed = config("video", "minimax-h3-lite", {
+        protocol: "comfyui",
+        url: "http://127.0.0.1:18188",
+        localCapabilities: ["t2v", "i2v", "flf2v"],
+      });
+      const remote = config("video", "minimax-h3-lite", {
+        protocol: "comfyui",
+        url: "http://gpu.example.test:8188",
+      });
+      const loopbackRemote = config("video", "minimax-h3-lite", {
+        protocol: "comfyui",
+        url: "http://127.0.0.1:8188",
+        localCapabilities: [],
+      });
+      assert.equal(providerLabel(managed), localLabel);
+      assert.equal(providerLabel(remote), remoteLabel);
+      assert.equal(providerLabel(loopbackRemote), remoteLabel);
+    }
+  } finally {
+    setActiveLocale(previous);
+  }
+});
+
 test("Seedance 2.6 uses standard Ark and checks the edit source before submission", () => {
   const preset = PROVIDER_PRESETS.find((item) => item.id === "ark-video")!;
   assert.equal(preset.url, "https://ark.cn-beijing.volces.com/api/v3");

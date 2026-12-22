@@ -18,7 +18,8 @@ def test_adapter_generates_real_video():
         pytest.skip('local H3 runtime is not installed')
     config = {'id': 'local-h3', 'kind': 'video', 'protocol': 'comfyui',
               'url': 'http://127.0.0.1:18188', 'modelId': 'minimax-h3-lite', 'apiKey': '',
-              'connectionType': 'self_hosted', 'authMode': 'none', 'videoAdapter': 'auto'}
+              'connectionType': 'self_hosted', 'authMode': 'none', 'videoAdapter': 'auto',
+              'localCapabilities': ['t2v', 'i2v', 'flf2v']}
     task = {'id': 'adapter-e2e', 'projectId': 'project', 'nodeId': 'node', 'kind': 'video',
             'status': 'running', 'prompt': 'A red fox in fresh snow', 'referenceIds': [],
             'referenceRoles': [], 'videoMode': 'first_frame', 'protocol': 'comfyui',

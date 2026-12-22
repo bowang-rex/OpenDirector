@@ -118,8 +118,14 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
     def local_runtime_state(item: dict) -> dict:
         if item.get('protocol') == 'comfyui':
             try:
+                parsed = urlparse(item['url'])
+            except (ValueError, TypeError, AttributeError):
+                return item
+            if parsed.hostname != '127.0.0.1':
+                return item
+            try:
                 runtime = local_moss if item['kind'] == 'image' else local_h3
-                port = urlparse(item['url']).port or runtime.supervisor.port
+                port = parsed.port or runtime.supervisor.port
                 item['localRuntimeRunning'] = runtime.supervisor.healthy(port)
             except (ValueError, TypeError):
                 item['localRuntimeRunning'] = False
@@ -349,6 +355,7 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
                                  model_options=model_options(value), append_only=value.appendOnly,
                                  capabilities_supplied='videoCapabilities' in value.model_fields_set, capability_auto_check=value.capabilityAutoCheck,
                                  next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None,
+                                 local_capabilities=value.localCapabilities,
                                  storage=value.storage.model_dump() if value.storage is not None else None)
 
     @app.post('/api/model-configs/connect-tool', response_model=ModelConfigPublic)
@@ -401,6 +408,7 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
                             video_adapter=value.videoAdapter, video_capabilities=video_capabilities(value),
                             capabilities_supplied='videoCapabilities' in value.model_fields_set, input_modalities=value.inputModalities,
                             capability_auto_check=value.capabilityAutoCheck,
+                            local_capabilities=value.localCapabilities,
                             next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None)
 
     @app.post('/api/model-configs/capabilities')
@@ -418,6 +426,7 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
                             video_adapter=value.videoAdapter, video_capabilities=video_capabilities(value),
                             capabilities_supplied='videoCapabilities' in value.model_fields_set, input_modalities=value.inputModalities,
                             capability_auto_check=value.capabilityAutoCheck,
+                            local_capabilities=value.localCapabilities,
                             next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None)
 
     @app.delete("/api/model-configs/{config_id}", status_code=204)
