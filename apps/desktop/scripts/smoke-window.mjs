@@ -147,6 +147,8 @@ export async function smokeWindow({ window, host, getLocale }) {
     if (!settingsStyle) throw new Error('Sidebar settings did not reuse the canvas icon button');
     await window.webContents.executeJavaScript("document.querySelector('.od-sidebar-settings .cw-icon-button').click()");
     await waitFor(() => window.webContents.executeJavaScript("!!document.querySelector('.cw-settings-dialog[open]')"), 'Sidebar settings did not open');
+    const settingsDraggable = await window.webContents.executeJavaScript("getComputedStyle(document.querySelector('.cw-settings-dialog[open]')).getPropertyValue('-webkit-app-region')");
+    if (settingsDraggable !== 'no-drag') throw new Error('Settings dialog overlaps native drag regions');
     await window.webContents.executeJavaScript("document.querySelector('.cw-settings-close').click()");
     await waitFor(() => window.webContents.executeJavaScript("!document.querySelector('.cw-settings-dialog[open]')"), 'Settings did not close');
     await window.webContents.executeJavaScript("document.querySelector('.od-sidebar-project-more').click()");

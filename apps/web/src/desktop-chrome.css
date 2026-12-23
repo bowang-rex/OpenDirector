@@ -134,6 +134,11 @@ html[data-desktop-chrome][data-theme="light"] .cw-workspace .cw-topbar { backgro
   cursor: pointer;
 }
 .od-caption-actions button:hover { background: #ffffff12; color: #fff; }
+/* Modal dialogs center over the toolbar and project sidebar drag regions;
+   without an exemption real clicks inside them become window drags. */
+html[data-desktop-chrome] .cw-settings-dialog {
+  -webkit-app-region: no-drag;
+}
 .od-project-sidebar {
   position: absolute;
   z-index: 40;

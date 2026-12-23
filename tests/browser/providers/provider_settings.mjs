@@ -45,7 +45,31 @@ try {
   });
   await page.goto(`${base}/ai-tool/ai-canvas/${projectId}?creation=unified`);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Model connections", exact: true }).click();
+  // Sidebar items must stay switchable in both directions while the dialog is open.
+  const settingsNavigation = page.getByRole("navigation", { name: "Settings categories", exact: true });
+  const settingsHeading = page.locator("#settings-section-title");
+  await settingsNavigation.getByRole("button", { name: "General", exact: true }).click();
+  assert.equal(await settingsNavigation.locator("[aria-current=page]").innerText(), "General");
+  assert.equal(await settingsHeading.innerText(), "General");
+  await settingsNavigation.getByRole("button", { name: "Model connections", exact: true }).click();
+  assert.equal(await settingsNavigation.locator("[aria-current=page]").innerText(), "Model connections");
+  assert.equal(await settingsHeading.innerText(), "Model connections");
+  // The dialog must never join the desktop window drag regions, or real clicks
+  // on the covered sidebar die as drags (desktop shells only; inert on web).
+  await page.evaluate(() => { document.documentElement.dataset.desktopChrome = ""; });
+  assert.equal(
+    await page.locator("#settings-dialog").evaluate((dialog) => getComputedStyle(dialog).getPropertyValue("-webkit-app-region")),
+    "no-drag",
+  );
+  assert.equal(
+    await settingsNavigation.locator("[aria-current=page]").evaluate((button) => getComputedStyle(button).getPropertyValue("-webkit-app-region")),
+    "no-drag",
+  );
+  await page.evaluate(() => { delete document.documentElement.dataset.desktopChrome; });
+  assert.equal(
+    await page.locator("#settings-dialog").evaluate((dialog) => getComputedStyle(dialog).getPropertyValue("-webkit-app-region")),
+    "none",
+  );
   await page.locator(".cw-model-setup-row").filter({ hasText: "Image model" }).getByRole("button").click();
   const modelCategories = page.getByRole("navigation", { name: "Model categories", exact: true });
   for (const [category, interfaces] of [
@@ -246,6 +270,8 @@ try {
       checks: [
         "provider presets",
         "provider logos",
+        "settings sidebar switching",
+        "settings dialog drag-region exemption",
         "native video preset load feedback without discovery",
         "official capability card",
         "independent model modalities",
