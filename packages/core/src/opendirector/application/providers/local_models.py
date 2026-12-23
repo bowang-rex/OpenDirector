@@ -256,7 +256,7 @@ class LocalModels:
         recipe = self.recipes[record['recipeId']]
         value = self.configs.save(recipe['kind'], f"{self.backend.gateway_url}/{record['id']}/v1",
             recipe['modelId'], self.token, record.get('configId'), _create=True,
-            connection_type='self_hosted',
+            connection_type='self_hosted', self_hosted_opt_in=True,
             protocol={'asr': 'vllm_omni_asr', 'music': 'vllm_omni_music'}.get(recipe['operation'], 'openai'),
             auth_mode='bearer', proxy_mode='direct')
         record['configId'] = value['id']

@@ -4,7 +4,9 @@ import type { ModelConfig, ModelKind } from "../../backend/rules.ts";
 import { useT } from "../../i18n/I18nProvider";
 import { tNow } from "../../i18n/messages.ts";
 import type { MessageKey } from "../../i18n/types";
+import { bailianBaseUrl, bailianCanonicalBase, bailianCanonicalRegion, bailianCompatibleUrl, bailianWorkspace, connectionUrlsMatch, isBailianProtocol, isBailianUrl, type BailianRegion } from "../canvas/bailianWorkspace";
 import { CanvasIcon } from "../canvas/CanvasIcon";
+import { CONNECTION_TYPE_OPTIONS, displayedConnectionType, unchosenSelfHostedConnection } from "./connectionType.ts";
 
 export { reusableServices } from "./providerPresets";
 
@@ -17,9 +19,12 @@ const protocolLabels: Record<string, MessageKey> = {
   vllm_omni: "models.protocolOption.videos",
   minimax_video_v2: "models.protocolOption.minimaxVideo",
   happywan_video: "models.protocolOption.happywanVideo",
+  bailian_image: "models.protocolOption.bailianImage",
+  bailian_audio: "models.protocolOption.bailianAudio",
   runninghub: "models.protocolOption.runninghub",
   kling_video: "models.protocolOption.klingVideo",
   higgsfield_open: "models.protocolOption.higgsfieldOpen",
+  openrouter: "models.protocolOption.openrouterVideo",
   opendev_magi: "models.protocolOption.opendevMagi",
   bigmodel_video: "models.protocolOption.bigmodelVideo",
   volcengine: "models.protocolOption.volcengine",
@@ -31,6 +36,7 @@ const protocolLabels: Record<string, MessageKey> = {
 };
 
 export function protocolLabel(kind: ModelKind, protocol: string): MessageKey {
+  if (protocol === "openrouter" && kind === "image") return "models.protocolOption.openrouterImage";
   if (protocol === "comfyui" && kind === "image") return "models.protocolOption.comfyuiImage";
   if (protocol === "openai") {
     return kind === "image"
@@ -66,8 +72,9 @@ export function connectionRequirements(
   value: ModelConfigInput,
   saved?: ModelConfig,
 ) {
-  const hasSavedKey =
-    saved?.authMode === "bearer" && saved.url === value.url.trim();
+  const hasSavedKey = Boolean(
+    saved?.authMode === "bearer" && connectionUrlsMatch(saved.url, value.url),
+  );
   const prerequisite = !value.url.trim()
     ? "generation.picker.addressRequired"
     : value.authMode === "bearer" && !value.apiKey.trim() && !hasSavedKey
@@ -101,26 +108,66 @@ export type ConnectionPatch = Partial<
     | "nextLabsToken"
     | "proxyMode"
     | "capabilityAutoCheck"
+    | "connectionType"
+    | "protocol"
+    | "selfHostedOptIn"
   >
 >;
 
-export function useConnectionDraft(initial: ModelConfigInput) {
+export function useConnectionDraft(initial: ModelConfigInput, saved?: ModelConfig) {
   const [draft, setDraft] = useState<
     ModelConfigInput & { credentialUrl?: string }
   >(initial);
   const { credentialUrl, ...fields } = draft;
-  const value =
-    credentialUrl !== undefined && credentialUrl !== fields.url.trim()
-      ? { ...fields, apiKey: "", nextLabsToken: undefined }
-      : fields;
+  const mediaBailian = isBailianProtocol(fields.protocol);
+  const agentBailian = !mediaBailian && fields.protocol === "openai" && isBailianUrl(fields.url);
+  const bailian = mediaBailian || agentBailian;
+  const endpoint = mediaBailian ? bailianBaseUrl(fields.url) : null;
+  const agentEndpoint = agentBailian ? bailianCompatibleUrl(fields.url) : null;
+  const workspace = endpoint?.workspace ?? (agentBailian ? bailianWorkspace(fields.url) : null);
+  const canonical = workspace ? null : endpoint?.url ?? agentEndpoint;
+  const credentialTarget = workspace?.url
+    ?? canonical
+    ?? (bailian ? (credentialUrl ?? "") : fields.url.trim());
+  const url = mediaBailian && workspace && saved?.protocol === fields.protocol
+    && bailianWorkspace(saved.url)?.url === workspace.url
+    ? saved.url
+    : endpoint ? endpoint.url : mediaBailian ? "" : agentEndpoint ?? fields.url;
+  const value = credentialUrl !== undefined && credentialUrl !== credentialTarget
+    ? { ...fields, url, apiKey: "", nextLabsToken: undefined }
+    : { ...fields, url };
+
   function patchConnection(patch: ConnectionPatch) {
     if ("apiKey" in patch || "nextLabsToken" in patch) {
-      setDraft({ ...value, ...patch, credentialUrl: value.url.trim() });
+      setDraft({ ...value, url: fields.url, ...patch, credentialUrl: credentialTarget });
+    } else if (bailian && patch.url !== undefined) {
+      const next = bailianBaseUrl(patch.url);
+      const nextTarget = next?.workspace?.url ?? next?.url;
+      const carryFromUnset = credentialUrl === "";
+      const carryFromCanonical = credentialUrl !== undefined
+        && Boolean(next?.workspace)
+        && bailianCanonicalRegion(credentialUrl) === next?.workspace?.region;
+      if (
+        nextTarget &&
+        nextTarget !== credentialTarget &&
+        (carryFromUnset || carryFromCanonical)
+      ) {
+        setDraft({ ...draft, ...patch, credentialUrl: nextTarget });
+      } else {
+        setDraft({ ...draft, ...patch });
+      }
     } else {
       setDraft({ ...draft, ...patch });
     }
   }
-  return { value, patchConnection, resetConnection: setDraft };
+  return {
+    value,
+    inputUrl: fields.url,
+    workspace,
+    bailianValid: Boolean(endpoint) || Boolean(agentEndpoint),
+    patchConnection,
+    resetConnection: setDraft,
+  };
 }
 
 type EditorFields = {
@@ -131,7 +178,8 @@ type EditorFields = {
   open: boolean;
   onToggle: (open: boolean) => void;
   onChange: (value: ConnectionPatch) => void;
-  beijing: boolean;
+  bailian?: boolean;
+  workspaceRegion?: BailianRegion;
   children?: ReactNode;
 };
 
@@ -140,7 +188,12 @@ export function ConnectionFields(props: InlineFields | EditorFields) {
   const fieldId = useId();
   const [showKey, setShowKey] = useState(false);
   const inline = props.mode === "inline";
+  const bailianMedia = !inline && isBailianProtocol(props.value.protocol);
+  const bailian = !inline && (props.bailian ?? bailianMedia);
+  const keyRegion = inline ? undefined : bailian
+    ? props.workspaceRegion ?? "cn-beijing" : undefined;
   const runningHub = !inline && props.value.protocol === "runninghub";
+  const openRouter = !inline && props.value.protocol === "openrouter";
   const value = inline ? props.connection : props.value;
   const auth = inline ? undefined : props.value.authMode;
   const savedKey =
@@ -164,7 +217,7 @@ export function ConnectionFields(props: InlineFields | EditorFields) {
   const keyInput = (
     <input
       id={fieldId + "-key"}
-      aria-describedby={runningHub ? fieldId + "-key-note" : undefined}
+      aria-describedby={runningHub || keyRegion ? fieldId + "-key-note" : undefined}
       type={showKey ? "text" : "password"}
       disabled={auth === "none"}
       required={auth === "bearer" && !savedKey}
@@ -248,7 +301,6 @@ export function ConnectionFields(props: InlineFields | EditorFields) {
       </>
     );
   }
-  const bailian = props.value.protocol === "happywan_video";
   const update = props.onChange;
   return (
     <>
@@ -271,21 +323,77 @@ export function ConnectionFields(props: InlineFields | EditorFields) {
           aria-label={t("models.service.connectionInfo")}
           disabled={props.disabled}
         >
-          {!bailian && (
+          {bailianMedia ? (
+            <label>
+              {t("models.service.bailianEndpoint")}
+              <input readOnly value={bailianBaseUrl(props.value.url)?.url ?? ""} placeholder={t("models.service.bailianWorkspaceRequired")} />
+            </label>
+          ) : (
             <div className="cw-model-connection-field">
               <label>
                 {t("models.service.url")}
                 {urlInput}
               </label>
               <p className="cw-model-note" id={`${fieldId}-url-note`}>
-                {t(
-                  props.beijing
-                    ? "models.service.beijingWorkspaceUrl"
-                    : "models.service.urlNote",
-                )}
+                {(() => {
+                  if (!bailian) return t("models.service.urlNote");
+                  const endpoint = bailianBaseUrl(props.value.url);
+                  if (endpoint?.workspace) {
+                    return t("models.service.bailianWorkspaceDetected", {
+                      id: endpoint.workspace.id,
+                      region: t(`models.service.bailianRegion.${endpoint.workspace.region}`),
+                    });
+                  }
+                  if (endpoint) {
+                    return t("models.service.bailianCanonicalDetected", {
+                      region: t(`models.service.bailianRegion.${bailianCanonicalRegion(props.value.url) ?? "cn-beijing"}`),
+                    });
+                  }
+                  if (props.value.url.trim()) {
+                    return t("models.service.bailianWorkspaceRequired");
+                  }
+                  const region = props.workspaceRegion ?? "cn-beijing";
+                  return t("models.service.bailianWorkspaceUrl", {
+                    region: t(`models.service.bailianRegion.${region}`),
+                    regionCode: region,
+                  });
+                })()}
               </p>
             </div>
           )}
+          <div className="cw-model-connection-field">
+            <label>
+              {t("models.service.connectionType")}
+              <select
+                value={displayedConnectionType(props.value)}
+                aria-describedby={`${fieldId}-connection-type-note`}
+                onChange={(event) => {
+                  const connectionType =
+                    event.target.value as ModelConfigInput["connectionType"];
+                  update({
+                    connectionType,
+                    selfHostedOptIn: connectionType === "self_hosted",
+                  });
+                }}
+              >
+                {CONNECTION_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {t(option.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p
+              className="cw-model-note"
+              id={`${fieldId}-connection-type-note`}
+            >
+              {t(
+                unchosenSelfHostedConnection(props.value)
+                  ? "models.service.connectionTypeUnchosen"
+                  : "models.service.connectionTypeNote",
+              )}
+            </p>
+          </div>
           <div className="cw-model-connection-field">
             <label>
               {t("models.service.proxyMode")}
@@ -334,7 +442,7 @@ export function ConnectionFields(props: InlineFields | EditorFields) {
       >
         <div className="cw-model-key-heading">
           <label htmlFor={`${fieldId}-key`}>{t("models.connection.key")}</label>
-          {!bailian && !runningHub && (
+          {!bailian && !runningHub && !openRouter && (
             <label className="cw-model-no-auth">
               <input
                 type="checkbox"
@@ -365,6 +473,17 @@ export function ConnectionFields(props: InlineFields | EditorFields) {
             {showKey ? t("models.service.hide") : t("models.service.show")}
           </button>
         </div>
+        {keyRegion && (
+          <p className="cw-model-note" id={fieldId + "-key-note"}>
+            <a
+              href={`https://bailian.console.aliyun.com/${keyRegion}/model/settings/api-key`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t(bailianMedia ? "models.service.bailianGetConnection" : "models.service.bailianGetKey", { region: t(`models.service.bailianRegion.${keyRegion}`) })}
+            </a>
+          </p>
+        )}
         {runningHub && (
           <p className="cw-model-note" id={fieldId + "-key-note"}>
             {t("models.service.runninghubKeyNote")}{" "}

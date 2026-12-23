@@ -20,9 +20,12 @@ export function ModelPicker({
   canFetch,
   onFetch,
   onChange,
+  onManualAdd,
   onTest,
   results,
   renderRowTest,
+  primary,
+  onPrimaryChange,
   compact = false,
 }: {
   modelPlaceholder: string;
@@ -36,9 +39,12 @@ export function ModelPicker({
   canFetch: boolean;
   onFetch: () => void;
   onChange: (ids: string[]) => void;
+  onManualAdd?: (id: string) => void;
   onTest?: (id: string) => void;
   results: Record<string, ModelTestResult>;
   renderRowTest?: (id: string) => ReactNode;
+  primary?: string;
+  onPrimaryChange?: (id: string) => void;
   compact?: boolean;
 }) {
   const t = useT();
@@ -90,6 +96,7 @@ export function ModelPicker({
     }
     setManualModels((current) => [...new Set([...current, id])]);
     onChange([...selected, id]);
+    onManualAdd?.(id);
     setManualId("");
     setManualError("");
     setManualOpen(false);
@@ -306,6 +313,21 @@ export function ModelPicker({
                         : t("generation.picker.test")}
                   </span>
                 </button>
+              )}
+              {onPrimaryChange && isSelected && (
+                <span className="cw-model-current">
+                  <label>
+                    <input
+                      type="radio"
+                      name={`${manualFieldId}-current`}
+                      checked={primary === id}
+                      disabled={disabled}
+                      aria-label={t("generation.picker.currentAria", { id })}
+                      onChange={() => onPrimaryChange(id)}
+                    />
+                    <span>{t("generation.picker.current")}</span>
+                  </label>
+                </span>
               )}
               {isSelected && renderRowTest?.(id)}
               {results[id]?.status === "failed" && (

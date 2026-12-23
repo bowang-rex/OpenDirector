@@ -1,3 +1,4 @@
+import { WorkspaceSettings } from "./WorkspaceSettings";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CanvasIcon } from "./CanvasIcon";
 import { UpdatePanel } from "./DesktopUpdates";
@@ -18,32 +19,40 @@ const categories = [
 function GeneralSettings({
   catalog,
   theme,
+  focusVideoLimit,
 }: {
   catalog: BackendModels;
   theme: ThemeControls;
+  focusVideoLimit: boolean;
 }) {
   const { locale, setLocale, t } = useI18n();
-  const [busy, setBusy] = useState(false);
+  const [savingField, setSavingField] = useState<"watermark" | "videoLimit" | null>(null);
+  const busy = savingField !== null;
   const [error, setError] = useState("");
   const saving = useRef(false);
-  const toggleWatermark = async () => {
+  const videoLimit = catalog.settings?.generatedVideoMaxMiB;
+  const canEditVideoLimit = videoLimit !== undefined;
+  const videoLimitControl = useRef<HTMLSelectElement>(null);
+  useLayoutEffect(() => {
+    if (focusVideoLimit && canEditVideoLimit) videoLimitControl.current?.focus();
+  }, [focusVideoLimit, canEditVideoLimit]);
+  const limits = [...new Set([50, 256, 512, 1024, ...(videoLimit ? [videoLimit] : [])])].sort((a, b) => a - b);
+  const saveSettings = async (patch: Parameters<BackendModels["updateSettings"]>[0]) => {
     if (saving.current || !catalog.settings) return;
     saving.current = true;
-    setBusy(true);
+    setSavingField(patch.removeWatermark === undefined ? "videoLimit" : "watermark");
     setError("");
     try {
-      await catalog.updateSettings({
-        removeWatermark: !catalog.settings.removeWatermark,
-      });
+      await catalog.updateSettings(patch);
     } catch (reason) {
       setError(
-        t("settings.watermarkSaveFailed", {
+        t(patch.removeWatermark === undefined ? "settings.saveFailed" : "settings.watermarkSaveFailed", {
           reason: errorMessage(reason),
         }),
       );
     } finally {
       saving.current = false;
-      setBusy(false);
+      setSavingField(null);
     }
   };
   return (
@@ -92,12 +101,12 @@ function GeneralSettings({
             aria-labelledby="settings-watermark-label"
             aria-describedby="settings-watermark-hint settings-watermark-status"
             disabled={busy || catalog.settings === null}
-            onClick={() => void toggleWatermark()}
+            onClick={() => void saveSettings({ removeWatermark: !catalog.settings!.removeWatermark })}
           >
             <span />
           </button>
           <p id="settings-watermark-status" role="status">
-            {busy
+            {savingField === "watermark"
               ? t("settings.watermarkSaving")
               : catalog.settings === null
                 ? t("settings.watermarkUnknown")
@@ -107,6 +116,26 @@ function GeneralSettings({
           </p>
         </div>
       </div>
+      <div className="cw-settings-field">
+        <div>
+          <label htmlFor="settings-generated-video-limit">{t("settings.generatedVideoLimit")}</label>
+          <p id="settings-generated-video-limit-hint">{t("settings.generatedVideoLimitHint")}</p>
+        </div>
+        <select
+          id="settings-generated-video-limit"
+          ref={videoLimitControl}
+          aria-describedby="settings-generated-video-limit-hint"
+          value={videoLimit ?? ""}
+          disabled={busy || !canEditVideoLimit}
+          onChange={(event) => void saveSettings({ generatedVideoMaxMiB: Number(event.target.value) })}
+        >
+          {!canEditVideoLimit && <option value="">{t("settings.watermarkUnknown")}</option>}
+          {limits.map((limit) => (
+            <option key={limit} value={limit}>{t("settings.generatedVideoLimitSize", { limit })}</option>
+          ))}
+        </select>
+      </div>
+      <WorkspaceSettings />
       {(error || catalog.settings === null) && (
         <div className="cw-settings-notice" role="alert">
           <span>{error || catalog.error || t("settings.readFailed")}</span>
@@ -130,6 +159,7 @@ export function SettingsDialog({
   theme,
   initialCategory,
   initialModelKind = null,
+  focusVideoLimit = false,
   canvasEntry,
   onClose,
 }: {
@@ -137,6 +167,7 @@ export function SettingsDialog({
   theme: ThemeControls;
   initialCategory: "general" | "models";
   initialModelKind?: SettingsModelKind | null;
+  focusVideoLimit?: boolean;
   canvasEntry?: { ready: boolean; onContinue: () => void };
   onClose: () => void;
 }) {
@@ -147,6 +178,7 @@ export function SettingsDialog({
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
+    if (focusVideoLimit) element.querySelector<HTMLSelectElement>("#settings-generated-video-limit")?.focus();
     return () => element.close();
   }, []);
   const isBackdrop = (event: {
@@ -242,7 +274,7 @@ export function SettingsDialog({
             {category === "about" ? (
               <UpdatePanel onClose={onClose} />
             ) : category === "general" ? (
-              <GeneralSettings catalog={catalog} theme={theme} />
+              <GeneralSettings catalog={catalog} theme={theme} focusVideoLimit={focusVideoLimit} />
             ) : (
               <ModelSettings
                 catalog={catalog}

@@ -1,6 +1,17 @@
 /** Assistant panel, reply activity, pickers, references and chat transport. */
 export const assistant = {
   "assistant.reply.sourceUnavailable": "来源不可用",
+  "assistant.reply.canvasLink.materialize": "该对象尚未放置在画布中。",
+  "assistant.reply.canvasLink.ambiguous": "该链接匹配多个画布对象。",
+  "assistant.reply.canvasLink.missing": "链接的对象不在当前工程中。",
+  "assistant.reply.canvasLink.unavailable": "无法解析此链接，请重试。",
+  "assistant.reply.canvasLink.crossProject": "该链接指向另一个工程。",
+  "assistant.reply.canvasLink.hiddenHint": "该链接指向画布中已隐藏的对象。",
+  "assistant.reply.canvasLink.reveal": "在画布中显示出来",
+  "assistant.reply.canvasLink.showOnCanvas": "添加到画布",
+  "assistant.reply.canvasLink.actions": "画布链接操作",
+  "assistant.reply.canvasLink.openProject": "打开该工程",
+  "assistant.reply.canvasLink.hiddenCandidate": "已隐藏",
   "assistant.reply.copyLink": "复制链接",
   "assistant.reply.copyLinkFailed": "复制失败，请选择链接地址复制",
   "assistant.reply.openLink": "打开链接",
@@ -80,7 +91,7 @@ export const assistant = {
   "assistant.panel.send": "发送消息",
   "assistant.panel.stop": "停止回复",
   "assistant.panel.upload": "上传参考",
-  "assistant.panel.uploadHint": "上传图片、视频、音频或文本",
+  "assistant.panel.uploadHint": "上传图片、视频、音频、文本、DOCX 剧本、XLSX 分镜表或 CSV 清单",
   "assistant.panel.mention": "引用项目素材",
   "assistant.panel.mentionHint": "引用项目素材（@）",
   "assistant.panel.insertReferenceFailed": "参考插入失败，请重试。",
@@ -172,13 +183,26 @@ export const assistant = {
   "assistant.reply.empty": "本次回复未生成内容。",
   "assistant.failure.login":
     "Agent 命令行未登录或凭据被拒绝：先用该命令行登录，或在助手面板改用其他运行时。",
+  "assistant.failure.dsh.workspace": "工作目录准备被拒，未启动 DeepSeek Harness，未提交生成任务。请仅检查当前账户对该目录的读写权限，恢复后选择「编辑并重发」。",
+  "assistant.failure.dsh.launch": "系统拒绝启动 dsh，未提交生成任务。请检查当前账户能否在此目录运行 dsh，恢复后选择「编辑并重发」。",
+  "assistant.failure.dsh.sandbox": "DeepSeek Harness 工具无法使用工作目录。请检查沙箱能否启动及该目录的读写授权，先核对已有任务，确认没有重复提交风险后再选择「编辑并重发」。",
   "assistant.failure.cleanup":
     "无法确认 Agent CLI 进程树已退出，可能仍有进程在运行。请检查系统进程后再重试。",
   "assistant.failure.exit":
     "Agent 命令行在本轮结束前退出：请检查其登录与配置，原始输出见本轮轨迹。",
   "assistant.failure.output":
     "Agent 命令行返回了无法识别的内容，本轮没有回复：请检查其版本与本轮轨迹，或改用其他运行时。",
+  "assistant.failure.outputLimit":
+    "模型输出达到最大长度上限，未能生成回复，请调低思考程度或更换模型后重试。",
+  "assistant.failure.budget":
+    "本轮上下文超过请求预算：请先精简当前消息，或移除部分附件或引用；也可新建对话或清理已归档对话后重试。",
+  "assistant.failure.compaction":
+    "Pi 多次压缩上下文失败，已停止本轮。请新建对话，或切换到上下文和输出上限更大的模型后重试。",
   "assistant.reply.copy": "复制",
+  "assistant.reply.locate": "在画布上定位",
+  "assistant.reply.locateItem": "定位到 {title}",
+  "assistant.reply.locateRepeated": "定位到 {title}（{index}/{total}）",
+  "assistant.reply.unavailable": "节点不可用",
   "assistant.reply.suggestions": "建议回复",
   "assistant.reply.useSuggestion": "用这条建议填写草稿",
   "assistant.reply.copyReply": "复制回复",
@@ -336,6 +360,7 @@ export const assistant = {
     other: "（{count} 项进行中）",
   },
   "assistant.activity.thinking": "正在思考…",
+  "assistant.activity.compacting": "正在压缩上下文…",
   "assistant.activity.plan": "正在执行计划：{step}",
   "assistant.activity.replying": "思考中…",
 

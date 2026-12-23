@@ -18,7 +18,8 @@ import httpx
 from PIL import Image
 import uvicorn
 
-from opendirector.domain.projects import ProjectError
+from opendirector.application.creation.creation_generation import CreationGeneration
+from opendirector.domain.projects import ProjectError, identifier
 from opendirector.infrastructure.local_projects import LocalProjects
 from opendirector.infrastructure.model_configs import ModelConfigs
 from opendirector_api.main import create_app
@@ -130,6 +131,30 @@ VllmOmniSegmentation.segment = fixture_segment
 OpenAIImages.image = fixture_image_edit
 
 
+async def happywan_video(config, task, submitted):
+    remote = str(uuid4())
+    result = 'https://93.184.216.34/video.mp4'
+
+    async def respond(request):
+        if request.url.host == '93.184.216.34':
+            assert 'authorization' not in request.headers
+            clip = await asyncio.to_thread(subprocess.check_output, [
+                'ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=24',
+                '-t', '4', '-c:v', 'libx264', '-threads', '1', '-movflags', 'frag_keyframe+empty_moov',
+                '-f', 'mp4', 'pipe:1'])
+            return httpx.Response(200, content=clip)
+        if request.method == 'POST':
+            body = json.loads(request.content)
+            assert body['model'] == 'happywan-prime'
+            params = body['parameters']
+            assert (params['resolution'], params['dynamic_range'], params['ratio']) == ('4K', 'hdr', 'DCI')
+            return httpx.Response(200, json=dict(output=dict(task_id=remote)))
+        assert request.url.path.endswith('/' + remote)
+        return httpx.Response(200, json=dict(output=dict(task_id=remote, task_status='SUCCEEDED', video_url=result)))
+
+    return await GenerationProviders(None, httpx.MockTransport(respond)).generate(config, task, submitted)
+
+
 async def runninghub_video(config, task, submitted):
     """Exercise the RunningHub adapter without sending requests outside this process."""
     remote_id = str(uuid4())
@@ -189,6 +214,8 @@ class FixtureProvider:
         if not self.gate_video_only or task['kind'] == 'video':
             await self.gate.wait()
         await asyncio.sleep(.2)
+        if config.get('protocol') == 'happywan_video':
+            return await happywan_video(config, task, submitted)
         if config.get('protocol') == 'runninghub':
             return await runninghub_video(config, task, submitted)
         if task['kind'] == 'text':
@@ -250,6 +277,30 @@ if args.assistant_fixture:
         if run.runtime == 'codex' and not run.runtime_model:
             yield {'type': 'model', 'model': 'gpt-fixture'}
         prompt = run.messages[-1]['content'].partition('\n')[0]
+        if prompt == '工作区拒绝测试':
+            from opendirector.agent.deepseek import access_failure
+            raise access_failure(run.work_directory(), 'dsh_workspace_denied')
+        if '读取本轮附件' in run.messages[-1]['content']:
+            gateway = ToolGateway(self.business, run)
+            try:
+                documents = []
+                for ref in run.turn_references:
+                    if ref.asset.kind != 'file':
+                        continue
+                    result = await gateway.call(str(ref.id), 'read', {'path': f"asset:{ref.asset.assetId}"})
+                    text = result.error or result.value.get('text')
+                    if not result.error and (not text or result.value.keys() & {'tables', 'imageAnchors', 'headings'}):
+                        text = json.dumps(result.value, ensure_ascii=False)
+                    documents.append(f'{ref.name}: {text}')
+                yield {'type': 'delta', 'text': '\n'.join(documents)}
+            finally:
+                await gateway.close()
+            return
+        if prompt.startswith('Canvas link: '):
+            target = prompt.partition('Canvas link: ')[2].strip()
+            yield {'type': 'delta', 'text': f'Here it is: [Linked item]({target})'}
+            await assistant_gate.wait()
+            return
         if prompt == 'Result card: timeline':
             # A timeline-only delivery uses the same command and run ledger as an Agent turn.
             editor_id, item_id = str(uuid4()), str(uuid4())
@@ -346,6 +397,20 @@ async def fixture_outpaint(context):
 
 # Only this isolated executable substitutes a recipe; no model endpoint is used.
 TOOLS['outpaint'] = replace(TOOLS['outpaint'], requires=lambda _: (), recipe=fixture_outpaint)
+batch_dispatch_gates = {}
+recover_generation = CreationGeneration.recover
+
+
+async def recover_with_dispatch_gate(self, project_id, job_id, *args, **kwargs):
+    hold = batch_dispatch_gates.get(str(project_id))
+    if hold is not None:
+        await asyncio.wait_for(hold.wait(), 20)
+        batch_dispatch_gates.pop(str(project_id), None)
+        raise ProjectError('fixture: first dispatch failed before launch', 503)
+    return await recover_generation(self, project_id, job_id, *args, **kwargs)
+
+
+CreationGeneration.recover = recover_with_dispatch_gate
 app = create_app(store, generation_provider=None if args.http_generation_fixture else provider)
 
 
@@ -374,7 +439,7 @@ async def gate_assistant(request: Request):
 async def legacy_fixture(request: Request):
     import json
     import os
-    from opendirector.domain.projects import identifier, project_name
+    from opendirector.domain.projects import project_name
     value = await request.json()
     project_id, name = identifier(value['id']), project_name(value['name'])
     projects_root = os.path.realpath(str(root / 'projects'))
@@ -399,6 +464,18 @@ async def gate(request: Request):
     else:
         provider.gate.clear()
     return dict(open=provider.gate.is_set())
+
+
+@app.post('/api/creation-test-dispatch-gate')
+async def gate_dispatch(request: Request):
+    value = await request.json()
+    project_id = identifier(value['projectId'])
+    if value.get('release') is True:
+        if project_id in batch_dispatch_gates:
+            batch_dispatch_gates[project_id].set()
+    else:
+        batch_dispatch_gates[project_id] = asyncio.Event()
+    return {'ok': True}
 
 
 @app.post('/api/creation-test-selection-gate')

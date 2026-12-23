@@ -1,9 +1,13 @@
 import asyncio
+import base64
+import binascii
 import codecs
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
+import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 from pathlib import Path
 from time import monotonic, time
@@ -11,7 +15,13 @@ from time import monotonic, time
 import httpx
 
 from opendirector.domain.projects import ProjectError
-from opendirector.integrations.chat_completions import gateway_chat_payload
+from opendirector.domain.providers import bailian
+from opendirector.integrations.chat_completions import (
+    gateway_chat_payload,
+    gateway_output_limit,
+    gateway_wait_seconds,
+    token_limit_field,
+)
 from opendirector.integrations.http_settings import (
     MODEL_HTTP_HOOKS,
     MODEL_JOB_CONTEXT,
@@ -20,7 +30,32 @@ from opendirector.integrations.http_settings import (
 )
 
 logger = logging.getLogger(__name__)
+GATEWAY_REQUEST_LIMIT_BYTES = 48 * 1024 * 1024
+COMPACTION_MAX_TOKENS = 4096
 MAX_JSON_USAGE_BYTES = 2 * 1024 * 1024
+REFUSED_REQUEST_STATUSES = frozenset({400, 413, 422})
+
+
+_DATA_URI = re.compile(r"data:([A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+|);base64,([A-Za-z0-9+/]+={0,2})", re.IGNORECASE | re.ASCII)
+
+
+def _media_summary(match: re.Match[str]) -> str:
+    mime, encoded = match.group(1) or "application/octet-stream", match.group(2)
+    try:
+        raw = base64.b64decode(encoded + "=" * (-len(encoded) % 4))
+    except (binascii.Error, ValueError):
+        raw = encoded.encode("ascii")
+    return f"[omitted inline media: mime={mime} bytes={len(raw)} sha256={hashlib.sha256(raw).hexdigest()}]"
+
+
+def trace_safe_payload(value: object) -> object:
+    if isinstance(value, str):
+        return _DATA_URI.sub(_media_summary, value)
+    if isinstance(value, list):
+        return [trace_safe_payload(item) for item in value]
+    if isinstance(value, dict):
+        return {key: trace_safe_payload(item) for key, item in value.items()}
+    return value
 
 
 def _token_count(value: object) -> int | None:
@@ -93,6 +128,35 @@ def normalize_usage(raw: object) -> dict[str, int] | None:
     return usage
 
 
+COMPACTION_SYSTEM_PREFIX = (
+    "You are a context summarization assistant. Your task is to read a conversation"
+)
+
+
+def is_compaction_request(messages: object) -> bool:
+    if not isinstance(messages, list):
+        return False
+    for message in messages:
+        if not isinstance(message, dict) or message.get("role") not in ("system", "developer"):
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            text = content
+        elif isinstance(content, list):
+            text = "\n".join(
+                block["text"]
+                for block in content
+                if isinstance(block, dict)
+                and block.get("type") == "text"
+                and isinstance(block.get("text"), str)
+            )
+        else:
+            continue
+        if text.lstrip().startswith(COMPACTION_SYSTEM_PREFIX):
+            return True
+    return False
+
+
 def _merge_usage(previous: dict[str, int] | None, observed: dict[str, int] | None) -> dict[str, int] | None:
     if observed is None:
         return previous
@@ -114,10 +178,11 @@ class ModelGateway:
 
     def __init__(self, config: dict, thinking: str, token: str, project_id: str,
                  turn_id: str, transport: httpx.AsyncBaseTransport | None = None,
-                 *, trace_path: Path | None = None):
+                 *, trace_path: Path | None = None, ceiling: int | None = None):
         self.config, self.thinking, self.token = config, thinking, token
         self.project_id, self.turn_id, self.transport = project_id, turn_id, transport
         self.trace_path = trace_path
+        self.ceiling = ceiling
         self.active: set[asyncio.Task] = set()
         self.closed = False
         self._summary_written = False
@@ -165,6 +230,13 @@ class ModelGateway:
         for key in self._totals:
             self._totals[key] += usage.get(key, 0)
 
+    def _traced_payload(self, payload: object) -> object:
+        try:
+            return trace_safe_payload(payload)
+        except Exception:
+            logger.exception("Cannot summarise model request for turn %s", self.turn_id)
+            return {"omitted": "request body could not be summarised for the trace"}
+
     def trace(self, event: str, request_id: str, **details: object) -> None:
         if self.trace_path is None:
             return
@@ -206,6 +278,37 @@ class ModelGateway:
         self.active.add(task)
         task.add_done_callback(self.active.discard)
 
+    def _wait_seconds(self) -> float:
+        return gateway_wait_seconds(self.config, self.thinking, self.ceiling)
+
+    def _admitted_wait_seconds(self, admitted: int) -> float:
+        return gateway_wait_seconds(self.config, self.thinking, admitted)
+
+    @asynccontextmanager
+    async def _upstream(
+        self, client: httpx.AsyncClient, url: str, payload: dict, request_id: str
+    ):
+        field = token_limit_field(self.config)
+        _, admitted = gateway_output_limit(self.config, self.thinking)
+        headers = auth_headers(self.config)
+        for attempt in range(2):
+            if attempt:
+                payload[field] = admitted
+                self.trace("model.budget_retried", request_id, status=refused, budget=admitted)
+            async with asyncio.timeout(
+                self._admitted_wait_seconds(admitted) if attempt else None
+            ):
+                async with client.stream("POST", url, headers=headers, json=payload) as response:
+                    if (
+                        not attempt
+                        and response.status_code in REFUSED_REQUEST_STATUSES
+                        and int(payload[field]) > admitted
+                    ):
+                        refused = response.status_code
+                        continue
+                    yield response
+                    return
+
     async def request(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
@@ -215,7 +318,7 @@ class ModelGateway:
         forwarded_bytes = 0
         context = MODEL_JOB_CONTEXT.set((self.project_id, self.turn_id))
         try:
-            async with asyncio.timeout(180):
+            async with asyncio.timeout(self._wait_seconds()):
                 request = await reader.readuntil(b"\r\n\r\n")
                 lines = request.decode("ascii").split("\r\n")
                 headers = {
@@ -234,7 +337,7 @@ class ModelGateway:
                     or path != "/chat/completions"
                     or not authorized
                     or self.closed
-                    or not 0 < length <= 48 * 1024 * 1024
+                    or not 0 < length <= GATEWAY_REQUEST_LIMIT_BYTES
                 ):
                     writer.write(
                         b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -242,16 +345,33 @@ class ModelGateway:
                     await writer.drain()
                     return
                 payload = json.loads(await reader.readexactly(length))
+                requested_limit = payload.get("max_completion_tokens") or payload.get("max_tokens")
+                compaction = is_compaction_request(payload.get("messages"))
                 payload.pop("max_tokens", None)
                 payload.pop("max_completion_tokens", None)
-                payload.update(
-                    gateway_chat_payload(self.config, payload["messages"], self.thinking)
+                thinking = "off" if compaction else self.thinking
+                updated = gateway_chat_payload(
+                    self.config, payload["messages"], thinking, ceiling=self.ceiling
                 )
+                if compaction:
+                    requested = (
+                        requested_limit
+                        if isinstance(requested_limit, int)
+                        and not isinstance(requested_limit, bool)
+                        and requested_limit > 0
+                        else COMPACTION_MAX_TOKENS
+                    )
+                    field = "max_completion_tokens" if "max_completion_tokens" in updated else "max_tokens"
+                    updated[field] = min(
+                        int(updated[field]), COMPACTION_MAX_TOKENS, requested
+                    )
+                payload.update(updated)
                 payload["model"] = self.config["modelId"]
-                url = self.config["url"].rstrip("/") + "/chat/completions"
+                url = bailian.compatible_api_base(self.config["url"]).rstrip("/") + "/chat/completions"
                 request_id = secrets.token_hex(8)
                 self.request_count += 1
-                self.trace("model.request", request_id, payload=payload)
+                if self.trace_path is not None:
+                    self.trace("model.request", request_id, payload=self._traced_payload(payload))
                 usage: dict[str, int] | None = None
                 response_status = 0
                 async with httpx.AsyncClient(
@@ -260,12 +380,7 @@ class ModelGateway:
                     trust_env=trust_environment(url, config=self.config),
                     timeout=httpx.Timeout(120, connect=15),
                 ) as client:
-                    async with client.stream(
-                        "POST",
-                        url,
-                        headers=auth_headers(self.config),
-                        json=payload,
-                    ) as response:
+                    async with self._upstream(client, url, payload, request_id) as response:
                         response_status = response.status_code
                         self.trace(
                             "model.response", request_id,

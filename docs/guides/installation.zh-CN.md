@@ -14,9 +14,24 @@
 
 如果看不到「仍要打开」，请先从「应用程序」尝试打开 OpenDirector 一次，再回到「隐私与安全性」。如果 Mac 由单位管理，请联系管理员。
 
-如果访达无法打开 DMG，请重新下载，并用 GitHub Releases 上对应安装包旁的 `.sha256` 文件核对校验值。在终端输入 `shasum -a 256` 和下载的 DMG 路径，即可查看校验值。如果 DMG 仍打不开，请反馈原始提示和 macOS 版本。
+### DMG 打不开或提示“OpenDirector 已损坏，无法打开”
 
-如果 macOS 提示 **App** 已损坏、识别到恶意软件，或提示 App 会损坏电脑，请停止并反馈原始提示。
+**如果提示“会损坏你的电脑”、检测到恶意软件，或 Mac 由单位管理，请停止操作并联系管理员或项目维护者。** “已损坏”也可能表示文件被修改。不要仅凭这条提示解除隔离。
+
+1. 从上面的官方 Release 重新下载 DMG 和同名的 `.dmg.sha256` 文件。在终端输入 `shasum -a 256`，留一个空格，把 DMG 拖进终端并按回车。将输出的前 64 位与校验文件中的哈希值逐位比较。如果没有校验文件、结果不一致或访达打不开 DMG，请停止安装并反馈。
+2. 从已核对的 DMG 重新复制 OpenDirector 到「应用程序」，替换旧副本。在终端运行以下命令检查 App 签名，检查通过后再尝试打开。当前版本使用临时签名（ad hoc），签名检查不能证明开发者身份。
+
+   ```sh
+   codesign --verify --deep --strict /Applications/OpenDirector.app
+   ```
+
+3. 如果签名检查报错，请停止。仅当检查通过、仍只提示“已损坏”，且你信任该来源并接受跳过下载隔离检查的风险时，才可手动移除此 App 的隔离标记。此操作无法修复损坏的文件。
+
+   ```sh
+   xattr -d com.apple.quarantine /Applications/OpenDirector.app
+   ```
+
+4. 从「应用程序」重新打开 OpenDirector。如果命令报错或仍打不开，请勿加上 `sudo` 重试。请向维护者提供原始提示、macOS 版本和安装包文件名。
 
 ## 安装桌面端终端命令
 
@@ -27,6 +42,10 @@
 ## 从旧版桌面应用升级
 
 桌面版、从桌面版安装的终端命令和 pip 安装版默认共用 `~/.opendirector/`。工程保存在 `~/.opendirector/projects/`。
+
+在 **设置 → 通用** 修改工程数据目录和本地模型目录。点击「选择文件夹」，进入目标目录后点击「选择此文件夹」。点击顶部路径中的文件夹名可返回上级，点击「位置」可切换磁盘。取消不会更改设置。例如选择 `D:\OpenDirector` 作为工程数据目录，工程会保存在 `D:\OpenDirector\projects`。远程使用时，路径属于服务所在机器。
+
+同一系统账户下，桌面版和网页版共用目录偏好。手动选择优先于环境变量，未配置时使用默认值。设置里显示当前路径及来源，展开后可查看变量名、权重缓存路径或点击「清除选择」。更改后重启桌面应用或后端服务，刷新浏览器不会切换目录。已有文件保留在原处。若重启时所选目录已失效，可重新连接磁盘后重启，或在恢复页清除失效的选择后重启。恢复前不会打开替代工程库。设置 `OPENDIRECTOR_DESKTOP_DATA` 启动的隔离实例使用自己的偏好。
 
 桌面版发现旧工程后，选择「立即迁移」即可复制和校验。选择「稍后再说」会把工程留在旧目录。macOS 和 Linux 可从应用菜单选择「迁移旧版工程」，macOS 和 Windows 也可从工作台的「更多」菜单打开。暂停或意外退出后可从剩余工程继续。如果只剩旧版设置，重新打开向导后选择「迁移设置」。已迁移工程及其后续编辑会保留。同一工程 ID 存在不同版本时，目标版本仍可使用，原始工程留在旧目录。
 
@@ -147,26 +166,29 @@ Windows PowerShell：
 ```powershell
 git clone https://github.com/ThinkFlowLab/OpenDirector.git
 cd OpenDirector
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-opendirector serve
+py -3.12 scripts/install_source.py
+if ($LASTEXITCODE -ne 0) { throw "install_source.py ($LASTEXITCODE)" }
+& .\.venv\Scripts\opendirector.exe serve
 ```
 
-Windows 示例使用 Python 3.12；如果安装了其他受支持版本，请将 `py -3.12` 替换为对应版本。使用虚拟环境时，安装和启动前请先激活对应环境；wheel 安装也推荐使用虚拟环境。
+可将 `py -3.12` 换成已安装的 Python 3.11+ 解释器。脚本会创建或复用项目的 `.venv`，无需激活。缺少 pip 时先运行 `ensurepip`，失败后尝试用基础解释器的 pip 22.3+ 联网安装到项目环境。如果两种方式都失败，请修复 Python 安装后重试。若现有环境无效，先将它移到备份目录。
 
-安装过程会明确执行 `npm ci`、前端构建和内置 OpenCode 校验，无需手动重复这些步骤。源码构建需要 Node.js 24.22.1+、npm 和网络；使用 `python -m pip install -v -e .` 查看完整构建日志。`serve` 仅启动服务，不在启动时下载依赖或构建。
+安装过程会明确执行 `npm ci`、前端构建和内置 OpenCode 校验，无需手动重复这些步骤。源码构建需要 Node.js 24.22.1+、npm 和网络；Windows 脚本已启用详细日志，macOS/Linux 可在激活环境后使用 `python -m pip install -v -e .`。`serve` 仅启动服务，不在启动时下载依赖或构建。
 
 同一个 Python 包支持 wheel 安装，wheel 已包含前端、技能和当前平台的内置 OpenCode，无需 Node.js。发布后可使用 `python -m pip install opendirector`；发布前从项目可信发布渠道取得匹配系统及架构的 wheel，再用 `python -m pip install <wheel路径>` 安装。此说明不表示该版本已上传 PyPI。
 
 ### 3. 打开与更新
 
-打开 <http://127.0.0.1:8000>；按 `Ctrl+C` 停止，再次运行 `opendirector serve` 启动。更换端口使用 `opendirector serve --port 8001`，排查问题使用 `--log-level debug`。
+打开 <http://127.0.0.1:8000>；按 `Ctrl+C` 停止，再次执行对应平台的启动命令即可重启。更换端口时追加 `--port 8001`，排查问题使用 `--log-level debug`。
 
-新开终端后，先进入仓库目录并重新激活虚拟环境：macOS/Linux 执行 `source .venv/bin/activate`，Windows PowerShell 执行 `.\.venv\Scripts\Activate.ps1`，然后运行 `opendirector serve`。已有虚拟环境无需每次重新创建。
+新开终端后进入仓库目录。Windows PowerShell 直接运行 `& .\.venv\Scripts\opendirector.exe serve`。macOS/Linux 运行 `source .venv/bin/activate` 后执行 `opendirector serve`。
 
 源码安装和 wheel 安装默认使用 `~/.opendirector/`。可通过 `OPENDIRECTOR_ROOT` 指定其他数据目录，例如已保存源码版工程的检出目录。应用资源仍从安装位置读取。
 
 抽帧默认使用软件解码。通过源码或 wheel 安装时，在 Apple Silicon Mac 上可以用 `OPENDIRECTOR_HWACCEL=auto` 启动 `opendirector serve` 来试用硬件解码；不设置或设为 `off` 即恢复软件解码。目前仅适用于只含一条视频流、格式为有限范围 8-bit 4:2:0（`yuv420p`）H.264、且不带旋转等流附加数据的素材，且要求 `PATH` 中的 FFmpeg 在 `ffmpeg -hwaccels` 里列出 `videotoolbox`；其他平台、格式和构建仍走软件解码。在已验证的样片（B 帧、变帧率）中，FFmpeg 6.1 和 9.1 抽出的帧都与软件结果逐像素一致；带旋转的素材仍走软件解码。VideoToolbox 不可用时，由 FFmpeg 自身回退，操作照常完成；硬解报错或解码格式在中途变化时，在原时限内用软件重试一次并替换其结果。服务日志会记录 FFmpeg 路径和版本、请求的解码器、实际确认的后端（`videotoolbox`、`software` 或 `unknown`）以及回退原因。
 
-更新源码后重新运行 `python -m pip install -e .`，再启动服务。修改 Python 源码即时生效；修改前端时使用 `opendirector dev`，或重新安装以构建供 `serve` 使用的产物。开发检查见[验证指南](../development/validation.md)。
+更新源码后在 Windows 重新运行 `py -3.12 scripts/install_source.py`，在 macOS/Linux 的虚拟环境中运行 `python -m pip install -e .`，再启动服务。修改 Python 源码即时生效；修改前端时使用 `opendirector dev`，或重新安装以构建供 `serve` 使用的产物。开发检查见[验证指南](../development/validation.md)。
+
+### 保存大尺寸生成视频
+
+在 **设置 → 通用 → 生成视频保存上限** 调整 vLLM-Omni 和 FastH3-Omni 的 MP4 成片上限。默认 256 MiB，最高 1 GiB。超限后可从生成历史打开限额设置，修改后恢复原任务，不必重新生成。其他供应商和媒体的限制不变。下载缓存、入库暂存和最终文件可能短暂并存，建议预留约三倍文件大小。自托管管理员可在 Host 上设置 `OPENDIRECTOR_GENERATED_VIDEO_MAX_MIB`（1–1024 的整数），作为未保存用户偏好时的默认值。

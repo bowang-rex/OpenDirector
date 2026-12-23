@@ -12,6 +12,7 @@ from PIL import Image, UnidentifiedImageError
 
 from opendirector.integrations.downloads import PendingDownload, download_client
 from opendirector.domain.providers.happywan import AUDIO_BYTES, IMAGE_BYTES, VIDEO_BYTES, validate_connection, validate_intent
+from opendirector.domain.providers import bailian
 from opendirector.domain.projects import ProjectError
 from opendirector.integrations.generation_errors import protocol_failure, provider_failure, transport_failure
 from opendirector.integrations.http_settings import MODEL_HTTP_HOOKS, auth_headers, trust_environment
@@ -140,10 +141,16 @@ class HappyWanVideoGeneration:
             follow_redirects=False)
 
     async def _json(self, client, config, method, path, stage, *, async_headers=None, **kwargs):
-        base = config['url'].rstrip('/').removesuffix('/api/v1') + '/api/v1'
+        base = bailian.native_api_base(config['url'])
         if path == '/uploads':
-            region = urlsplit(base).hostname.split('.')[1]
-            base = _UPLOAD_BASES.get(region, base)
+            hostname = urlsplit(base).hostname
+            if hostname == 'dashscope.aliyuncs.com':
+                base = _UPLOAD_BASES['cn-beijing']
+            elif hostname == 'dashscope-intl.aliyuncs.com':
+                base = _UPLOAD_BASES['ap-southeast-1']
+            else:
+                region = hostname.split('.')[1]
+                base = _UPLOAD_BASES.get(region, base)
         secrets = (config.get('apiKey', ''),)
         try:
             async with client.stream(method, base + path, headers={**auth_headers(config), **(async_headers or {})},
@@ -244,14 +251,17 @@ class HappyWanVideoGeneration:
                         suffix = task['parameters'].get('output_format', 'mp4')
                         url = remote['video_url']
                         self._validate_result_url(url)
+                        tail = None
                         if task['parameters'].get('return_last_frame') and extra_ready:
                             tail = remote.get('last_frame_url')
                             self._validate_result_url(tail)
-                            await extra_ready('last_frame', None, None, 'jpg', tail)
+                        pending = None
                         if result_ready:
                             pending = await result_ready(suffix, url)
-                            if isinstance(pending, PendingDownload):
-                                return suffix, pending
+                        if tail is not None:
+                            await extra_ready('last_frame', None, None, 'jpg', tail)
+                        if isinstance(pending, PendingDownload):
+                            return suffix, pending
                         return await self.resume_result(config, suffix, url)
                     if status not in {'PENDING', 'RUNNING'}:
                         raise protocol_failure(stage)

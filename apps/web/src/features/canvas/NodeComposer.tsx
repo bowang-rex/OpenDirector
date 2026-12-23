@@ -14,6 +14,7 @@ import {
   presetOnlyContent,
   type ReferenceContent,
 } from "../assistant/chatReferenceContent.ts";
+import { referenceCandidates } from "./referenceCandidates.ts";
 import { generationContent } from "./generationReferenceContent.ts";
 import {
   presetImageTitles,
@@ -52,9 +53,11 @@ import {
   referenceBudgetIssue,
   backendModel,
   backendResolutions,
+  klingResolution,
   backendDurations,
   serviceGenerationSettings,
   backendAspectRatios,
+  happywan4K,
   backendReferenceIssue,
   backendReferences,
   modelLabel,
@@ -83,6 +86,7 @@ import {
 import { AudioTaskPicker } from "./AudioTaskPicker";
 import { SeedVideoLink } from "./SeedVideoLink";
 import { GenerationComposerShell } from "./GenerationComposerShell";
+import { SeedanceControls } from "./SeedanceControls";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
   generationEditIdentity,
@@ -96,11 +100,18 @@ import {
   type GenerationReferenceControls,
 } from "./GenerationReferenceEditor";
 import "./nodes.css";
+import { KlingDraft, higgsfieldEstimate } from "./KlingDraft";
+import type { GenerationJob } from "./generationHistory.ts";
 import {
   frameImageLimitIssue,
   frameImageLimitMessage,
+  frameSelection,
 } from "./frameReferences.ts";
 import { composerReferenceVisibility } from "./composerReferenceVisibility.ts";
+import {
+  promptOptimizationNoticeKeys,
+  type PromptOptimizationResult,
+} from "./promptOptimization.ts";
 
 export interface NodeComposerProps {
   selectedNode: CanvasNode | null;
@@ -112,14 +123,17 @@ export interface NodeComposerProps {
   presetSources?: readonly CanvasNode[];
   onUpdate: (data: Partial<CanvasNodeData>, previewRatio?: string) => void;
   onRun: () => void;
+  currentDraft?: GenerationJob;
+  onFinalizeDraft?: (id: string) => Promise<void>;
+  onDraftHistory?: () => void;
   lastOptimizedText?: string;
   onPromptOptimized?: (text: string) => void;
   onOptimizePrompt?: (
     data: { prompt: string; inlineReferences: string[] },
     signal: AbortSignal,
-  ) => Promise<{ prompt: string; audioOmitted: boolean }>;
+  ) => Promise<PromptOptimizationResult>;
   onCancel: () => void;
-  onPickReference: () => void;
+  onPickReference: (field: "firstFrameNodeId" | "lastFrameNodeId") => void;
   /** Failures and warnings worth a canvas toast instead of an inline note. */
   onOptimizationNotice?: (message: string, error: boolean) => void;
   running?: boolean;
@@ -196,6 +210,9 @@ export function NodeComposer({
   presetSources,
   onUpdate,
   onRun,
+  currentDraft,
+  onFinalizeDraft,
+  onDraftHistory,
   lastOptimizedText,
   onPromptOptimized,
   onOptimizePrompt,
@@ -383,11 +400,10 @@ export function NodeComposer({
       const text = promptText(rewritten);
       setOptimizedText(text);
       onPromptOptimized?.(text);
-      // The completion notice is the toast; only an omitted audio caveat is
-      // extra, and it is a warning rather than a failure.
-      if (result.audioOmitted)
+      const notices = promptOptimizationNoticeKeys(result);
+      if (notices.length)
         onOptimizationNotice?.(
-          t("generation.optimize.doneAudioOmitted"),
+          notices.map((key) => t(key)).join(" "),
           false,
         );
     } catch (error) {
@@ -586,7 +602,13 @@ export function NodeComposer({
     ? backendResolutions(settings, config, incomingNodes)
     : (model?.resolutions ?? []);
   const firstLast = mode === "video" && settings.videoMode === "first-last";
-  const frameRatio = config?.protocol === "runninghub" && firstLast && Boolean(
+  const klingPreview = config?.inputRules.profile === "higgsfield-kling-4.5-preview";
+  const officialPreview = config?.protocol === "kling_video" && config.modelId === "kling-4.5-preview";
+  const supportsDraft = klingPreview || officialPreview || config?.protocol === "runninghub";
+  const generatingDraft = supportsDraft && !!config && klingResolution(
+    settings.resolution, config.protocol, config.inputRules.videoCapabilities, resolutions,
+  ) === "480P";
+  const frameRatio = supportsDraft && firstLast && Boolean(
     settings.firstFrameNodeId || settings.lastFrameNodeId ||
     pinnedPrecheck?.some((node) => node.data.kind === "image"),
   );
@@ -644,6 +666,13 @@ export function NodeComposer({
   const frameCandidates = incomingNodes.filter(
     (node) => node.data.kind === "image",
   );
+  const projectFrames = firstLast && referenceControls?.onFrame
+    ? referenceCandidates(
+        referenceControls.nodes.filter((source) => source.type === "image"),
+        referenceControls.assets.filter((asset) => asset.kind === "image"),
+        referenceControls.issue,
+      ).filter((item) => !frameCandidates.some((source) => item.id === `node:${source.id}`))
+    : [];
   const pinnableFrames =
     mode === "video" &&
     backend &&
@@ -663,10 +692,13 @@ export function NodeComposer({
         ? { min: MUSIC_SECONDS.min, max: MUSIC_SECONDS.max, step: 1 }
         : model?.duration;
   const serviceModes = config?.inputRules.videoModes ?? [];
+  const seedance26 = mode === "video" && config?.inputRules.profile === "seedance-2.6";
   const happywan = mode === "video" && config?.protocol === "happywan_video";
-  const videoEdit = settings.videoMode === "edit";
-  const adaptiveVideo = videoEdit || settings.videoMode === "extend";
-  const autoVideoDuration = happywan && (videoEdit || settings.videoAutoDuration);
+  const fourK = happywan4K(settings, config);
+  const hasFrame = firstLast && [...incomingNodes, ...(pinnedPrecheck ?? [])].some((node) => node.data.kind === "image");
+  const videoEdit = settings.videoMode === "edit" || (seedance26 && settings.seedance?.taskType === "edit");
+  const adaptiveVideo = videoEdit || (seedance26 && settings.seedance?.taskType === "extend") || settings.videoMode === "extend";
+  const autoVideoDuration = (happywan || seedance26) && (videoEdit || settings.videoAutoDuration);
   const supportsControl = mode === "video" && serviceModes.includes("control");
   // The adapter derives duration from the control clip and aligns to model frames.
   const followsControl =
@@ -709,7 +741,8 @@ export function NodeComposer({
       ? !(value === "continuation" || value === "control" || value === "edit" || value === "extend"
           ? serviceModes.includes(value)
           : value === "first-last"
-            ? serviceModes.includes("first_frame")
+            ? serviceModes.includes("first_frame") &&
+              config?.inputRules.frameRoles?.length !== 0
             : serviceModes.includes("reference") ||
               serviceModes.includes("first_frame"))
       : Boolean(model?.videoModes && !model.videoModes.includes(value)));
@@ -789,7 +822,7 @@ export function NodeComposer({
   }, [config?.id, settings.videoMode, mode]);
   const presetHelp = activePreset ? PRESET_HELP[activePreset.value] : undefined;
   const availableRatios = config
-    ? backendAspectRatios(settings, config)
+    ? backendAspectRatios(settings, config, hasFrame)
     : undefined;
   const recommendedRatio = availableRatios
     ? presetHelp?.ratios.find((ratio) => availableRatios.includes(ratio))
@@ -887,7 +920,6 @@ export function NodeComposer({
               ] as const
             ).map(([field, label], index) => {
               const id = settings[field];
-              const other = field === "firstFrameNodeId" ? "lastFrameNodeId" : "firstFrameNodeId";
               const node = frameCandidates.find((item) => item.id === id);
               const blocked =
                 backend &&
@@ -938,18 +970,14 @@ export function NodeComposer({
                               })
                             : t("generation.frame.chooseImage", { label })
                     }
-                    onChange={(event) =>
-                      event.target.value === "__add_reference__"
-                        ? onPickReference()
-                        : updateSettings({
-                            [field]: event.target.value || undefined,
-                            ...(config?.protocol === "runninghub" && event.target.value === settings[other]
-                              ? { [other]: undefined }
-                              : {}),
-                          })
-                    }
+                    onChange={(event) => {
+                      const option = projectFrames.find((item) => item.id === event.target.value);
+                      if (option) return mentions.current?.addFrame(option, field);
+                      if (event.target.value === "__add_reference__") return onPickReference(field);
+                      updateSettings(frameSelection(settings, field, event.target.value || undefined, config?.protocol));
+                    }}
                   >
-                    <option value="">{t("generation.frame.noUse")}</option>
+                    <option value="">{t("generation.frame.noUse", { label })}</option>
                     {id && !node && (
                       <option value={id}>
                         {t("generation.frame.missingOriginal")}
@@ -971,6 +999,15 @@ export function NodeComposer({
                           : ""}
                       </option>
                     ))}
+                    {projectFrames.length > 0 && (
+                      <optgroup label={t("generation.frame.projectImages")}>
+                        {projectFrames.map((item) => (
+                          <option key={item.id} value={item.id} disabled={blocked || !!item.disabledReason}>
+                            {item.title}{item.disabledReason ? ` · ${item.disabledReason}` : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                     <option value="__add_reference__" disabled={blocked}>
                       {t("generation.frame.addImage")}
                     </option>
@@ -1148,7 +1185,7 @@ export function NodeComposer({
         <GenerationReferenceEditor
           key={selectedNode.id}
           pickerRef={mentions}
-          maxPromptCharacters={config?.protocol === "runninghub" ? config.inputRules.maxPromptCharacters ?? undefined : undefined}
+          maxPromptCharacters={supportsDraft && config ? config.inputRules.maxPromptCharacters ?? undefined : undefined}
           node={selectedNode}
           incoming={incomingNodes}
           controls={referenceControls}
@@ -1399,6 +1436,20 @@ export function NodeComposer({
           >
             {t("generation.dubbing.useText2Audio")}
           </button>
+        </p>
+      )}
+      {currentDraft && onFinalizeDraft && (
+        <KlingDraft job={currentDraft} disabled={running || optimizing}
+          onFinalize={() => onFinalizeDraft(currentDraft.id)} onHistory={onDraftHistory} />
+      )}
+      {supportsDraft && (
+        <p className="cw-composer-provider-note">
+          {currentDraft && <>{t("generation.klingDraft.next")} · </>}
+          {t(generatingDraft ? "generation.klingDraft.draft" : "generation.klingDraft.final")}
+          {klingPreview && <> · {t("generation.klingDraft.estimate", {
+            price: higgsfieldEstimate(settings.durationSeconds, generatingDraft),
+          })}</>}
+          {generatingDraft && <> · {t("generation.klingDraft.charge")}</>}
         </p>
       )}
       <div className="cw-composer-footer">
@@ -1863,14 +1914,14 @@ export function NodeComposer({
           aria-label={
             running
               ? t("generation.action.cancel")
-              : t("generation.action.submit")
+              : t(generatingDraft ? "generation.klingDraft.generate" : "generation.action.submit")
           }
           label={
             running
               ? t("generation.action.cancel")
               : canRun
                 ? backend
-                  ? t("generation.action.submitLocal")
+                  ? t(generatingDraft ? "generation.klingDraft.generate" : "generation.action.submitLocal")
                   : t("generation.action.submitNoModel")
                 : (blocker ?? t("generation.action.completeParams"))
           }
@@ -1915,7 +1966,7 @@ export function NodeComposer({
               />
             </label>
           )}
-          {happywan && (
+          {(happywan || seedance26) && (
             <label className="cw-audio-toggle">
               <span>{t("generation.duration.autoVideo")}</span>
               <input type="checkbox" checked={Boolean(autoVideoDuration)} disabled={videoEdit || running || optimizing}
@@ -1964,19 +2015,16 @@ export function NodeComposer({
               <span className="cw-field-label">
                 {t("generation.field.ratio")}
               </span>
-              {frameRatio && <small>{t("generation.runninghub.frameRatio")}</small>}
+              {frameRatio && <small>{t(klingPreview || officialPreview ? "generation.klingPreview.frameRatio" : "generation.runninghub.frameRatio")}</small>}
               <div className="cw-ratio-options">
-                {(backend ? ["auto", ...ratios] : ratios).map((ratio) => {
+                {(backend ? ["auto", ...ratios, ...(fourK ? ["17:9"] : [])] : ratios).map((ratio) => {
                   const [w, h] = ratio.split(":").map(Number);
                   return (
                     <button
                       type="button"
                       key={ratio}
                       disabled={
-                        (backend &&
-                          !backendAspectRatios(settings, config).includes(
-                            ratio,
-                          )) ||
+                        (backend && !availableRatios?.includes(ratio)) ||
                         ((adaptiveVideo || frameRatio) && ratio !== "auto") ||
                         (settings.imagePreset === "product-views" &&
                           ratio !== "16:9")
@@ -2025,7 +2073,10 @@ export function NodeComposer({
                     onClick={() => updateSettings({ resolution })}
                     aria-pressed={settings.resolution === resolution}
                   >
-                    {resolution === "auto" ? t("common.auto") : resolution}
+                    {resolution === "auto" ? t("common.auto")
+                      : supportsDraft && resolution === "480P" ? t("generation.klingDraft.draft")
+                      : supportsDraft && resolution === "1080P" ? t("generation.klingDraft.final")
+                      : resolution}
                   </button>
                 ))}
                 {!resolutions.length && (
@@ -2036,16 +2087,27 @@ export function NodeComposer({
               </div>
             </div>
           )}
-          {happywan && (
+          {seedance26 && (
+            <SeedanceControls value={settings.seedance} reference={!firstLast}
+              onChange={(seedance) => updateSettings({ seedance })} />
+          )}
+          {(happywan || seedance26) && (
             <div className="cw-parameter-section">
               <label className="cw-field-label">
                 {t("generation.videoOutputFormat")}
-                <select value={settings.videoOutputFormat ?? "mp4"}
+                <select disabled={fourK} value={settings.videoOutputFormat ?? "mp4"}
                   onChange={(event) => updateSettings({ videoOutputFormat: event.target.value === "mov" ? "mov" : "mp4" })}>
                   <option value="mp4">MP4</option>
-                  <option value="mov">MOV</option>
+                  {!fourK && <option value="mov">MOV</option>}
                 </select>
               </label>
+              {fourK && (
+                <label className="cw-audio-toggle">
+                  <span>{t("generation.happywanHdr")}</span>
+                  <input type="checkbox" checked={settings.dynamicRange === "hdr"}
+                    onChange={(event) => updateSettings({ dynamicRange: event.target.checked ? "hdr" : "sdr" })} />
+                </label>
+              )}
               <label className="cw-audio-toggle">
                 <span>{t("generation.returnLastFrame")}</span>
                 <input type="checkbox" checked={settings.returnLastFrame ?? false}
@@ -2185,7 +2247,8 @@ export function NodeComposer({
           {mode === "video" &&
             (!backend ||
               config?.protocol === "volcengine" ||
-              config?.protocol === "higgsfield_open" ||
+              (config?.protocol === "higgsfield_open" && config.inputRules.generateAudioOptions?.includes(false)) ||
+              config?.protocol === "openrouter" ||
               config?.protocol === "opendev_magi") && (
               <label className="cw-audio-toggle">
                 <span>

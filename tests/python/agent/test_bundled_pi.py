@@ -18,14 +18,17 @@ from opendirector.agent.model_gateway import ModelGateway
 from opendirector.domain.projects import ProjectError
 from opendirector.infrastructure.local_projects import LocalProjects
 from opendirector.infrastructure.model_configs import ModelConfigs
-from opendirector.integrations.chat_completions import ChatCompletions
+from opendirector.integrations.chat_completions import CHAT_MAX_TOKENS, GATEWAY_MAX_TOKENS, ChatCompletions
 from opendirector_api.main import create_app
 
 
 pytestmark = pytest.mark.cpu
 DESKTOP = Path(__file__).resolve().parents[3] / 'apps/desktop'
 PI_CLI = DESKTOP / 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js'
-PI = Path(os.environ.get('OPENDIRECTOR_TEST_PI_CLI', PI_CLI)).resolve()
+PI = Path(
+    os.environ.get('OPENDIRECTOR_TEST_PI_CLI')
+    or (PI_CLI if PI_CLI.is_file() else shutil.which('pi') or PI_CLI)
+).resolve()
 
 
 def test_bundled_pi_does_not_modify_local_pi_or_persist_gateway_token(tmp_path):
@@ -47,12 +50,13 @@ def test_bundled_pi_does_not_modify_local_pi_or_persist_gateway_token(tmp_path):
     assert entry['id'] == name and entry['input'] == ['text']
 
 
-@pytest.mark.skipif(not PI.is_file() and 'OPENDIRECTOR_TEST_PI_CLI' not in os.environ,
-                    reason='requires npm ci --prefix apps/desktop')
+@pytest.mark.skipif(not PI.is_file(),
+                    reason='requires npm ci --prefix apps/desktop, a pi CLI, or OPENDIRECTOR_TEST_PI_CLI')
 @pytest.mark.parametrize('scenario', ['text', 'vision', 'rejected'])
 def test_real_pi_uses_gateway(tmp_path, scenario):
     posts = []
-    config = {'url': 'https://model.test/v1', 'modelId': 'org/custom:high', 'apiKey': 'provider-secret'}
+    config = {'url': 'https://model.test/v1', 'modelId': 'org/custom:high', 'apiKey': 'provider-secret',
+              'connectionType': 'self_hosted', 'selfHostedOptIn': True}
 
     def respond(request):
         posts.append(request)
@@ -99,13 +103,14 @@ def test_real_pi_uses_gateway(tmp_path, scenario):
             return [json.loads(line) for line in stdout.splitlines()]
 
     events = asyncio.run(run())
-    assert len(posts) == (2 if scenario == 'vision' else 1)
+    assert [json.loads(post.content)['max_tokens'] for post in posts] == {
+        'text': [GATEWAY_MAX_TOKENS], 'vision': [GATEWAY_MAX_TOKENS] * 2,
+        'rejected': [GATEWAY_MAX_TOKENS, CHAT_MAX_TOKENS]}[scenario]
     post = posts[-1]
     assert post.url == 'https://model.test/v1/chat/completions'
     assert post.headers['authorization'] == 'Bearer provider-secret'
     payload = json.loads(post.content)
     assert payload['model'] == config['modelId']
-    assert payload['max_tokens'] == 8192
     assert 'store' not in payload
     if scenario == 'vision':
         assert payload['reasoning_effort'] == 'low'
@@ -126,8 +131,8 @@ def test_real_pi_uses_gateway(tmp_path, scenario):
 
 
 def test_desktop_pi_migrates_default_and_resumes(tmp_path, monkeypatch):
-    if not PI.is_file() and 'OPENDIRECTOR_TEST_PI_CLI' not in os.environ:
-        pytest.skip('requires npm ci --prefix apps/desktop')
+    if not PI.is_file():
+        pytest.skip('requires npm ci --prefix apps/desktop, a pi CLI, or OPENDIRECTOR_TEST_PI_CLI')
     monkeypatch.setenv('OPENDIRECTOR_DESKTOP_EXECUTABLE', os.environ.get('OPENDIRECTOR_TEST_ELECTRON') or shutil.which('node'))
     monkeypatch.setattr(native, 'BUNDLED', tmp_path / 'bundle')
     (native.BUNDLED / 'pi').mkdir(parents=True)

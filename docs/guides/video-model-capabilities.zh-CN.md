@@ -71,6 +71,12 @@ H3 预设的时长为 4–15 秒。若服务支持分段接续长视频，可在
 
 Higgsfield Open 通过同一个视频连接支持 `sand/magi-2`：文本、首尾帧和图片、视频、音频混合参考。输出为 1080p，时长支持 4–30 秒，可以关闭生成音频。接入、输入限制与恢复说明见 [MAGI-2 指南](higgsfield-magi-2.zh-CN.md)。
 
+在**设置 → 模型接入 → 视频模型**里添加或编辑 **Higgsfield Open**，使用 `https://api.higgsfield.ai` 和 `KEY_ID:KEY_SECRET`，勾选 `kling-video/v4.5-preview` 后保存。画布和 Agent 都可直接生成 1080p 成片，时长为 3–45 秒的整数，默认 10 秒。[文生视频](https://open.higgsfield.ai/models/kling-video/v4.5-preview/text-to-video/api-reference)需输入提示词，可选画幅，默认 16:9。[图生视频](https://open.higgsfield.ai/models/kling-video/v4.5-preview/image-to-video/api-reference)需要首帧，尾帧和提示词可选，画幅跟随首帧。合并后的提示词上限为 52,000 字符。不支持混合参考和音频开关。
+
+要比较多个方案，先选 **480p 样片**。选中画布上的样片或打开**生成历史**，点击**生成 1080p 正片**。[Higgsfield 转正](https://open.higgsfield.ai/models/kling-video/v4.5-preview/finalize-draft/api-reference)使用原请求编号、账户和样片参数，之后的编辑不会改变这次转正。请保留原连接和 Key ID，有效期由 Higgsfield 判定。界面按公开美元单价估算，样片和正片分别计费。直接生成 1080p 只需支付成片费用。
+
+[RunningHub 可灵 4.5 Preview](runninghub.zh-CN.md) 也支持这一流程，使用独立的连接、首尾帧规则和 14 天转正期限。[可灵开放平台](kling-video.zh-CN.md) 使用 `kling-4.5-preview`，转正时使用样片输出 ID，截止时间以官方返回值为准。样片不能跨平台转正。可以让 Agent 转正指定样片。正片作为独立候选保留，点击**选用结果**后才会切换，已有时间线片段保持不变。中断时请在生成历史中恢复原任务。单个结果的下载上限为 50 MiB。
+
 OpenDev 视频预设支持通过 OpenDev API Key 调用 MAGI-2 和 Seedance。MAGI-2 可在视频创作面板中输入提示词和公网 HTTPS 素材链接。连接方式和输入限制见 [OpenDev 视频指南](opendev-video.zh-CN.md)。
 
 可灵 4.0 使用独立的 `kling_video` 协议，按文生、首尾帧和图片参考选择对应官方提交路径，共用现有任务查询、恢复和结果采用流程。固定能力由后端发布。`kling-4.0` 支持 720P / 1080P、3–30 秒及首尾帧；`kling-4.0-flash` 支持 720P、3–20 秒和首帧，不支持尾帧。两个型号均支持图片参考与原生音频，不填写自定义像素尺寸。接入与输入限制见[中文指南](kling-video.zh-CN.md)和[English guide](kling-video.md)。
@@ -86,3 +92,13 @@ MiniMax 官方视频提供四个型号，新增服务时默认全部勾选，保
 已选模型各自显示能力卡片。对话模型独立声明图片理解；视频模型独立配置适配方式和输出规格，官方 H3 与可灵展示后端发布的固定能力。编辑一个模型不会批量覆盖其他模型的能力。保存只保存配置，不执行推理测试，也不自动切换当前创作模型；对话模型可单独执行连通性测试。
 
 首尾帧引用使用图片素材与 `role=first_frame` / `last_frame`，不填写 `subjectRole`。`subjectRole` 表示主体素材槽位，不表示视频首帧。明确指定的首尾帧若会被引用策略过滤，提交会返回 `reference_invalid`，不接受任务或退化为文生视频；未配置首尾帧的文生视频仍然允许。`fasth3_dual` 的首尾帧模式要求首帧和尾帧同时存在：缺少任一锚点或附带音频、视频参考时，提交被拒绝且不创建任务。
+
+## Seedance 2.6
+
+在「模型接入」添加视频连接，选择「火山方舟 / Seedance 2.6」，使用方舟标准接口 `https://ark.cn-beijing.volces.com/api/v3` 和已获 `doubao-seedance-2-6-261215` 权限的 API Key。Agent Plan 请使用独立连接。
+
+- 可输入文字、设置首帧和可选尾帧，或选择全能参考。参考任务支持自动识别、参考生视频、编辑和延长。请在提示词中说明目标视频和延长方向。编辑沿用原视频时长和画幅，延长沿用原画幅。
+- 最多组合 30 张图、10 段视频和 10 段音频，也可单独参考音频。每段音视频 2–30 秒，同类合计不超过 30 秒。编辑需要至少 4 秒的视频。工程上传限制和 64 MiB 请求预算仍然生效。
+- 本地视频需要在连接中配置 TOS 私有桶。读取链接有效期一小时，任务退出时尝试删除临时对象。建议为 `od/` 设置过期清理策略，以处理进程中断或清理失败。已有方舟素材可选择角色并添加获授权的 `asset://` ID，由方舟在提交时校验。
+- 可选 720p、1080p 或 4K，4–30 秒或自动时长，音频开关、MP4 或 MOV 及单独保存尾帧。允许联网搜索后由方舟决定是否搜索。队列优先级为 0–9，任务有效期为 3,600–259,200 秒。
+- 助手使用相同视频参数。连接视频后可用 `{"videoMode":"reference","seedance":{"taskType":"edit"},"outputFormat":"mov","returnLastFrame":true}` 编辑。视频和尾帧结果的角色分别为 `primary` 和 `last_frame`。

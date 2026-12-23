@@ -70,6 +70,8 @@ export interface GenerationSettings {
   audioEnabled?: boolean;
   videoMode?: "reference" | "first-last" | "continuation" | "control" | "edit" | "extend";
   videoAutoDuration?: boolean;
+  dynamicRange?: "hdr" | "sdr";
+  seedance?: import("../../contracts/generated").SeedanceOptions;
   videoOutputFormat?: "mp4" | "mov";
   returnLastFrame?: boolean;
   referenceMediaUrls?: readonly VideoReferenceUrl[];

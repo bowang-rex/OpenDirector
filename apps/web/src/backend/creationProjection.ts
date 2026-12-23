@@ -931,7 +931,9 @@ export class CreationProjection {
                     ...(spec.parameters.referenceMediaUrls?.length
                       ? { referenceMediaUrls: spec.parameters.referenceMediaUrls }
                       : {}),
+                    seedance: spec.parameters.seedance ?? undefined,
                     videoAutoDuration: spec.parameters.autoDuration,
+                    dynamicRange: spec.parameters.dynamicRange ?? undefined,
                     videoOutputFormat: spec.parameters.outputFormat ?? undefined,
                     returnLastFrame: spec.parameters.returnLastFrame,
                     resolution:
@@ -1089,7 +1091,9 @@ export class CreationProjection {
       const sourceId =
         asset?.provenance.sourceItemId ??
         (timelineSources.length === 1 ? timelineSources[0].id : undefined);
-      if (sourceId && snapshot.canvasItems.some((i) => i.id === sourceId && i.kind !== "character_workshop"))
+      if (sourceId && snapshot.canvasItems.some((i) =>
+        i.id === sourceId && (i.kind !== "character_workshop" || asset?.provenance.source === "rendered"),
+      ))
         document.edges.push({
           id: `publication:${item.id}:${asset!.id}`,
           source: sourceId,
@@ -1233,7 +1237,9 @@ export class CreationProjection {
             durationSeconds: settings?.videoAutoDuration || settings?.videoMode === "edit"
               ? null
               : (settings?.durationSeconds ?? null),
+            ...(settings?.seedance ? { seedance: settings.seedance } : {}),
             ...(settings?.videoAutoDuration ? { autoDuration: true } : {}),
+            ...(settings?.dynamicRange ? { dynamicRange: settings.dynamicRange } : {}),
             ...(settings?.videoOutputFormat ? { outputFormat: settings.videoOutputFormat } : {}),
             ...(settings?.returnLastFrame ? { returnLastFrame: true } : {}),
             aspectRatio:

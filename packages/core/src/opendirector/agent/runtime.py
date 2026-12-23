@@ -14,6 +14,7 @@ import opendirector.agent.jiuwenswarm as jiuwenswarm
 from opendirector.agent.tools import AgentTools
 from opendirector.agent.process import terminate
 from opendirector.domain.projects import ProjectError
+from opendirector.domain.agent_runtime import supports_ask
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -25,18 +26,19 @@ class RuntimeSpec:
     modelOverride: bool
     engine: RuntimeId
     supportsSkills: bool = True
+    supportsAsk: bool = False
 
 
 RUNTIMES = {
-    'default': RuntimeSpec(id='default', label='Default', group='default', modelSource='settings', modelOverride=False, engine='default'),
-    'opencode': RuntimeSpec(id='opencode', label='OpenCode', group='harness', modelSource='cli', modelOverride=True, engine='opencode'),
-    'jiuwenswarm': RuntimeSpec(id='jiuwenswarm', label='JiuwenSwarm', group='harness', modelSource='cli', modelOverride=True, engine='jiuwenswarm'),
-    'deepseek': RuntimeSpec(id='deepseek', label='DeepSeek Harness', group='harness', modelSource='cli', modelOverride=True, engine='deepseek'),
-    'codex': RuntimeSpec(id='codex', label='Codex', group='harness', modelSource='cli', modelOverride=True, engine='codex'),
-    'claude': RuntimeSpec(id='claude', label='Claude Code', group='harness', modelSource='cli', modelOverride=True, engine='claude'),
-    'pi': RuntimeSpec(id='pi', label='Pi', group='harness', modelSource='cli', modelOverride=True, engine='pi'),
-    'antigravity': RuntimeSpec(id='antigravity', label='Antigravity', group='harness', modelSource='cli', modelOverride=True, engine='antigravity'),
-    'workbuddy': RuntimeSpec(id='workbuddy', label='WorkBuddy Code', group='harness', modelSource='cli', modelOverride=True, engine='workbuddy'),
+    'default': RuntimeSpec(id='default', label='Default', group='default', modelSource='settings', modelOverride=False, engine='default', supportsAsk=supports_ask('default')),
+    'opencode': RuntimeSpec(id='opencode', label='OpenCode', group='harness', modelSource='cli', modelOverride=True, engine='opencode', supportsAsk=supports_ask('opencode')),
+    'jiuwenswarm': RuntimeSpec(id='jiuwenswarm', label='JiuwenSwarm', group='harness', modelSource='cli', modelOverride=True, engine='jiuwenswarm', supportsAsk=supports_ask('jiuwenswarm')),
+    'deepseek': RuntimeSpec(id='deepseek', label='DeepSeek Harness', group='harness', modelSource='cli', modelOverride=True, engine='deepseek', supportsAsk=supports_ask('deepseek')),
+    'codex': RuntimeSpec(id='codex', label='Codex', group='harness', modelSource='cli', modelOverride=True, engine='codex', supportsAsk=supports_ask('codex')),
+    'claude': RuntimeSpec(id='claude', label='Claude Code', group='harness', modelSource='cli', modelOverride=True, engine='claude', supportsAsk=supports_ask('claude')),
+    'pi': RuntimeSpec(id='pi', label='Pi', group='harness', modelSource='cli', modelOverride=True, engine='pi', supportsAsk=supports_ask('pi')),
+    'antigravity': RuntimeSpec(id='antigravity', label='Antigravity', group='harness', modelSource='cli', modelOverride=True, engine='antigravity', supportsAsk=supports_ask('antigravity')),
+    'workbuddy': RuntimeSpec(id='workbuddy', label='WorkBuddy Code', group='harness', modelSource='cli', modelOverride=True, engine='workbuddy', supportsAsk=supports_ask('workbuddy')),
 }
 
 
@@ -83,12 +85,12 @@ _install_cache: dict[tuple, tuple[float, str | None]] = {}
 _install_flights: dict[tuple, asyncio.Task] = {}
 
 
-async def installation_cached(name: str) -> str | None:
+async def installation_cached(name: str, *, refresh: bool = False) -> str | None:
     spec = runtime_spec(name)
     target = jiuwenswarm.executable if spec.engine == 'jiuwenswarm' else native.executable
     key = (name, installation, target)
     now = time.monotonic()
-    hit = _install_cache.get(key)
+    hit = None if refresh else _install_cache.get(key)
     if hit and now - hit[0] < _INSTALL_TTL:
         return hit[1]
     flight = _install_flights.get(key)
@@ -116,14 +118,16 @@ async def runtime_catalog_cached() -> list[dict]:
 
 async def runtime_readiness(engine: str) -> str:
     """Probe one engine. Installation is decided once, by `installation`."""
-    executable = await installation_cached(engine)
+    executable = await installation_cached(engine, refresh=engine == 'deepseek')
     if executable is None:
         return 'not_installed'
     if engine == 'deepseek':
         from opendirector.agent.deepseek import model_choices
         try:
-            return 'ready' if await model_choices() else 'needs_configuration'
-        except ProjectError:
+            return 'ready' if await model_choices(binary=executable) else 'needs_configuration'
+        except ProjectError as error:
+            return 'needs_login' if error.status == 401 else 'unknown'
+        except OSError:
             return 'unknown'
     if engine == 'jiuwenswarm':
         return await jiuwenswarm.readiness(executable)
@@ -134,8 +138,10 @@ async def runtime_readiness(engine: str) -> str:
         from opendirector.agent.antigravity import readiness as antigravity_readiness
         return await antigravity_readiness(executable)
     if engine == 'opencode':
-        return 'ready'
+        return 'ready' if await native.git_available() else 'unknown'
     if engine == 'default':
+        if native.bundled_engine() == 'opencode' and not await native.git_available():
+            return 'unknown'
         args, env = native.version_command(str(executable))
     else:
         probe = (['login', 'status'] if engine == 'codex'
@@ -189,7 +195,7 @@ async def resolve_runtime_model(runtime: str, model: str | None) -> str | None:
 class AgentRuntimes:
     def __init__(self, projects, generation, configs, provider=None):
         self.business = AgentTools(projects, generation, configs, provider)
-        self.adapter = native.NativeRuntime(provider)
+        self.adapter = native.NativeRuntime(provider, getattr(generation, 'availability', None))
         self.jiuwenswarm = jiuwenswarm.JiuwenSwarmRuntime()
 
     async def stream(self, run: RunContext) -> AsyncIterator[AgentEvent]:

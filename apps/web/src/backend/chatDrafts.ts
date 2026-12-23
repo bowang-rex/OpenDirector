@@ -1,3 +1,4 @@
+import { clientPartitionId } from "./api.ts";
 import { saveChatDraft, type ChatDraft, type Conversation } from "./chat.ts";
 
 // Only unsaved UI drafts live here; the backend owns persisted conversation state.
@@ -13,6 +14,7 @@ const pending = new Map<string, Promise<void>>();
 export function draftOf(value: Conversation): ChatDraft {
   return {
     conversationId: value.conversationId,
+    clientId: clientPartitionId,
     draft: value.draft,
     draftContent: value.draftContent,
     assets: value.assets,
@@ -37,6 +39,16 @@ export function markDraftSubmitted(projectId: string, value: Conversation) {
   const draft = latest.get(projectId);
   if (draft?.value === value) draft.submitted = true;
 }
+const draftSignature = (value: Conversation | undefined) =>
+  value ? JSON.stringify(draftOf(value)) : "";
+export async function settleChatDraft(projectId: string): Promise<void> {
+  for (;;) {
+    const before = draftSignature(latest.get(projectId)?.value);
+    await flushChatDraft(projectId);
+    if (draftSignature(latest.get(projectId)?.value) === before) return;
+  }
+}
+
 export function flushChatDraft(projectId: string, { forSend = false } = {}): Promise<void> {
   const draft = latest.get(projectId);
   if (!draft) return pending.get(projectId) ?? Promise.resolve();

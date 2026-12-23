@@ -11,7 +11,7 @@ import hashlib
 import json
 from urllib.parse import urlsplit
 
-from opendirector.domain.providers import capability_contract
+from opendirector.domain.providers import bailian, capability_contract
 from opendirector.domain.media.image_inputs import image_input_policy
 from opendirector.domain.input_rules import input_rules
 from opendirector.domain.rule_facts import keyframe_frame
@@ -22,6 +22,7 @@ from opendirector.domain.projects import ProjectError
 from opendirector.integrations.capability_probe import CapabilityProbe, automatic, identity
 from opendirector.integrations.generation_capability_parameters import generation_capability_parameters
 from opendirector.integrations.volcengine import endpoint
+from opendirector.integrations.chat_completions import token_limit_field
 
 
 class AvailabilityError(ProjectError):
@@ -56,7 +57,9 @@ def requests_for(config, *, inputs=None):
         return RequestOperation(operation, profile, urlsplit(endpoint(config['url'], suffix)).path, output,
                                 inputs=frozenset(inputs) if inputs is not None else None)
     if kind == 'agent':
-        return [request('chat', 'text_response', '/chat/completions', 'text')]
+        base = bailian.compatible_api_base(config['url'])
+        return [RequestOperation('chat', 'text_response', urlsplit(endpoint(base, '/chat/completions')).path, 'text',
+                                 inputs=frozenset(inputs) if inputs is not None else None)]
     if kind == 'image' and protocol == 'openai':
         return [request('image_generation', 'text_to_image', '/images/generations', 'image'),
                 request('image_edit', 'image_to_image', '/images/edits', 'image')]
@@ -232,6 +235,16 @@ class ModelAvailability:
                 or (exposed and exposed.exposure == 'disabled')):
             return None
         return route.request
+
+    def declared_output_limit(self, config) -> int | None:
+        request = next((value for value in requests_for(config) if value.operation == 'chat'), None)
+        contract = self.request_constraints(config, request)
+        if contract is None:
+            return None
+        constraint = contract.parameters.get(token_limit_field(config))
+        if constraint is None or constraint.support == 'unsupported' or constraint.maximum is None:
+            return None
+        return int(constraint.maximum)
 
     def image_execution_policy(self, config):
         policy = image_input_policy(config)

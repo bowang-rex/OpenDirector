@@ -494,11 +494,12 @@ export class CreationClient {
       if (this.deliveries.get(intent) === body) this.deliveries.delete(intent);
       this.saveDeliveries();
     };
+    const confirmation = type === "generation.submit" ? (payload as GenerationSubmitInput).confirmedUnknownJobId : undefined;
     const perform = async () => {
       let receipt: CommandReceipt;
       try {
         receipt = await storageRequest<CommandReceipt>(
-          `${creationPath(this.id)}/commands`,
+          confirmation ? `${creationPath(this.id)}/jobs/${confirmation}/confirm-finalization` : `${creationPath(this.id)}/commands`,
           json("POST", body, extra),
         );
       } catch (error) {
@@ -909,6 +910,7 @@ export class CreationClient {
     handle: string = crypto.randomUUID(),
     importedFrom?: "generated" | "edited",
     signal?: AbortSignal,
+    purpose?: "chat-document",
   ) {
     signal?.throwIfAborted();
     const path = `${creationPath(this.id)}/uploads/${handle}`;
@@ -920,6 +922,7 @@ export class CreationClient {
         headers: {
           "X-Asset-Name": encodeURIComponent(name),
           "X-Asset-Kind": kind,
+          ...(purpose === "chat-document" && { "X-Chat-Document": "true" }),
         },
         body: blob,
         signal,
@@ -1077,7 +1080,7 @@ export class CreationClient {
         .map((item) => objectVersion("canvas_item", item)),
     ]);
   }
-  async finalizeDraft(sourceDraftJobId: string) {
+  async finalizeDraft(sourceDraftJobId: string, confirmedUnknownJobId?: string) {
     await this.refresh();
     const source = this.snapshot.jobs.find((job) => job.id === sourceDraftJobId);
     if (!source) throw new Error(tNow("canvas.workspace.error.originalTaskMissing"));
@@ -1092,6 +1095,7 @@ export class CreationClient {
         expectedSpecRevision: spec.revision,
         originItemId: origin?.id,
         sourceDraftJobId,
+        confirmedUnknownJobId,
         adoptionPolicy: "candidate_only",
       },
       [
@@ -1106,12 +1110,13 @@ export class CreationClient {
     batchId?: string,
     signal?: AbortSignal,
     executionSlot?: number,
+    batchCount?: number,
   ) {
     const basis = this.snapshot;
     return this.submitLanes.run(
       () => {
         signal?.throwIfAborted();
-        return this.submitCurrent(basis, itemId, policy, batchId, signal, executionSlot);
+        return this.submitCurrent(basis, itemId, policy, batchId, signal, executionSlot, batchCount);
       },
       { signal },
     );
@@ -1123,6 +1128,7 @@ export class CreationClient {
     batchId?: string,
     signal?: AbortSignal,
     executionSlot?: number,
+    batchCount?: number,
   ) {
     let item = basis?.canvasItems.find((i) => i.id === itemId);
     let specId =
@@ -1173,6 +1179,7 @@ export class CreationClient {
         originItemId: item.id,
         adoptionPolicy: policy,
         batchId,
+        batchCount,
         showAdditionalResult: spec.kind !== "video" && policy === "candidate_only",
       },
       [...versions.values()],

@@ -14,9 +14,24 @@ The desktop DMG is for Apple silicon Macs. Download it from [OpenDirector's offi
 
 If **Open Anyway** is missing, try opening OpenDirector from **Applications** once and return to **Privacy & Security**. If your organization manages the Mac, contact your administrator.
 
-If Finder can't open the DMG, download it again and compare its SHA-256 with the `.sha256` file next to that exact installer on GitHub Releases. Run `shasum -a 256` followed by the path to the downloaded DMG to print its checksum. If the DMG still won't open, report the exact message and the macOS version.
+### The DMG won’t open or “OpenDirector is damaged and can’t be opened”
 
-If macOS says the **app** is damaged, reports malware, or says the app will damage your computer, stop and report the alert.
+**Stop and contact your administrator or the maintainers if macOS says the app will damage your computer, detects malware, or your Mac is managed.** A damaged app alert can also mean the files were modified. Do not remove quarantine based on that alert alone.
+
+1. Download a fresh DMG and its matching `.dmg.sha256` file from the official release above. In Terminal, type `shasum -a 256` followed by a space, drag the DMG into Terminal and press Return. Compare the first 64 characters with the hash in the checksum file. Stop and report a missing checksum, a mismatch or a DMG that Finder cannot open.
+2. Replace the copy in **Applications** with OpenDirector from the verified DMG. Run the following command in Terminal to check the app signature, then try opening the app again only if the check succeeds. This build uses an ad hoc signature, so this check cannot establish developer identity.
+
+   ```sh
+   codesign --verify --deep --strict /Applications/OpenDirector.app
+   ```
+
+3. Stop if signature verification fails. If verification succeeds but the damaged app alert persists with no other warning, you can remove the quarantine flag from this app. Do this only if you trust the source and accept the risk of skipping the download quarantine check. This cannot repair corrupted files.
+
+   ```sh
+   xattr -d com.apple.quarantine /Applications/OpenDirector.app
+   ```
+
+4. Reopen OpenDirector from **Applications**. If the command fails or the app still won’t open, do not retry with `sudo`. Report the exact message, macOS version and installer filename to the maintainers.
 
 ## Install the Desktop terminal command
 
@@ -27,6 +42,10 @@ The guide shows the Desktop command location, the executable found on PATH, and 
 ## Upgrade from an earlier Desktop release
 
 Desktop, the terminal command installed from Desktop, and pip installations share `~/.opendirector/` by default. Projects are in `~/.opendirector/projects/`.
+
+In **Settings → General**, change either **Project data folder** or **Local models folder**. Click **Choose folder**, open the destination and click **Select this folder**. Click a folder name in the path to go back to it, or click **Locations** to switch drives. Cancel to keep the current settings. For example, a project data folder of `D:\OpenDirector` stores projects in `D:\OpenDirector\projects`. Remote sessions use paths on the server.
+
+Desktop and web services running under the same OS account share folder preferences. A manual selection takes precedence over environment variables, then defaults. Each row shows the active path and source. Expand it to see details or **Clear selection**. Restart the desktop app or backend service to apply changes. Refreshing the browser alone keeps the current folders. Existing files stay in place. If a selected folder becomes unavailable, reconnect the drive and restart, or clear that selection on the recovery page and restart. No substitute project library opens during recovery. Instances started with `OPENDIRECTOR_DESKTOP_DATA` use separate preferences.
 
 If Desktop finds projects in its previous data folder, choose **Migrate now** to copy and verify them. **Later** leaves the projects in the legacy folder. Reopen the wizard from **Migrate legacy projects** in the app menu on macOS and Linux, or from the workbench's **More** menu on macOS and Windows. A paused or interrupted run can continue from the remaining projects. If only settings remain, choose **Migrate settings** after reopening the wizard. Completed projects keep their existing copies and edits. If two different versions of the same project ID are found, the destination version stays available and the original remains in the legacy folder.
 
@@ -148,26 +167,29 @@ Windows PowerShell:
 ```powershell
 git clone https://github.com/ThinkFlowLab/OpenDirector.git
 cd OpenDirector
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-opendirector serve
+py -3.12 scripts/install_source.py
+if ($LASTEXITCODE -ne 0) { throw "install_source.py ($LASTEXITCODE)" }
+& .\.venv\Scripts\opendirector.exe serve
 ```
 
-The Windows example uses Python 3.12; replace `py -3.12` with your installed supported version if needed. When using a virtual environment, activate it before installing or starting the application. A virtual environment is also recommended for wheel installs.
+You can replace `py -3.12` with an installed Python 3.11+ interpreter. The script creates or reuses the project’s `.venv` without activation. If pip is missing, it tries `ensurepip` first, then uses the base interpreter’s pip 22.3+ to download pip into the project environment. If both fail, repair your Python installation and retry. Move an invalid environment aside before retrying.
 
-Installation explicitly runs `npm ci`, builds the web application, and verifies bundled OpenCode. No separate npm commands are needed. Source builds require Node.js 24.22.1+, npm, and network access. Use `python -m pip install -v -e .` for full build logs. `serve` only starts the application; it does not download dependencies or build resources.
+Installation explicitly runs `npm ci`, builds the web application, and verifies bundled OpenCode. No separate npm commands are needed. Source builds require Node.js 24.22.1+, npm, and network access. The Windows script enables verbose logs. On macOS/Linux use `python -m pip install -v -e .` in the activated environment for full logs. `serve` only starts the application; it does not download dependencies or build resources.
 
 The same Python distribution supports wheels containing the web application, skills, and platform-specific OpenCode binary, so wheel users do not need Node.js. Once published, install with `python -m pip install opendirector`; until then, obtain a wheel matching your OS and architecture from a trusted project release and run `python -m pip install <wheel-path>`. This does not claim the version is already available on PyPI.
 
 ### 3. Open and update
 
-Open <http://127.0.0.1:8000>. Press `Ctrl+C` to stop; run `opendirector serve` again to restart. Use `opendirector serve --port 8001` for another port or add `--log-level debug` for diagnostics.
+Open <http://127.0.0.1:8000>. Press `Ctrl+C` to stop; repeat the launch command for your platform to restart. Append `--port 8001` for another port or add `--log-level debug` for diagnostics.
 
-In a new terminal, enter the checkout and reactivate the virtual environment: run `source .venv/bin/activate` on macOS/Linux or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell, then run `opendirector serve`. You do not need to recreate the environment each time.
+In a new terminal, enter the checkout. On Windows PowerShell run `& .\.venv\Scripts\opendirector.exe serve` directly. On macOS/Linux run `source .venv/bin/activate` followed by `opendirector serve`.
 
 Source and wheel installs use `~/.opendirector/` by default. Set `OPENDIRECTOR_ROOT` to choose a different data directory, such as a checkout that already contains source-install projects. Application resources are read from the installation.
 
 Frame extraction decodes video in software by default. For source and wheel installs on Apple Silicon Macs, you can try hardware decoding by starting `opendirector serve` with `OPENDIRECTOR_HWACCEL=auto`; unset it or set `off` to return to software. This currently applies to sources with a single H.264 video stream in limited-range 8-bit 4:2:0 (`yuv420p`) without rotation or other stream side data, when the FFmpeg on `PATH` lists `videotoolbox` in `ffmpeg -hwaccels`; other platforms, formats and builds keep software decoding. In the verified samples (B-frames, variable frame rate) with FFmpeg 6.1 and 9.1, extracted frames matched the software result pixel for pixel; rotated sources stay on software decoding. If VideoToolbox is unavailable, FFmpeg's own fallback keeps the operation working; if the hardware run reports errors or its decoded format changes mid-stream, a single software retry within the same time limit replaces its output. The server log records the FFmpeg path and version, the requested decoder and the backend actually confirmed (`videotoolbox`, `software` or `unknown`) with any fallback reason.
 
-After updating source, run `python -m pip install -e .` again before starting. Python source edits take effect directly. For web edits, use `opendirector dev` or reinstall to rebuild the application served by `serve`. See the [validation guide](../development/validation.md) for development checks.
+After updating source, rerun `py -3.12 scripts/install_source.py` on Windows or `python -m pip install -e .` in the activated environment on macOS/Linux before starting. Python source edits take effect directly. For web edits, use `opendirector dev` or reinstall to rebuild the application served by `serve`. See the [validation guide](../development/validation.md) for development checks.
+
+### Large generated videos
+
+Set **Settings → General → Generated video save limit** for original vLLM-Omni and FastH3-Omni MP4 results. The default is 256 MiB and the maximum is 1 GiB. If a saved result is too large, open the limit setting from generation history, change it, and resume the original task without regenerating. Other providers and media keep their existing limits. Allow roughly three times the result size in free space for caching, staging, and final publication. Self-hosted administrators can set `OPENDIRECTOR_GENERATED_VIDEO_MAX_MIB` (an integer from 1 to 1024) on the Host as a fallback when no user preference is saved.

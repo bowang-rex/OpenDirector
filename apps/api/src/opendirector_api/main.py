@@ -1,5 +1,7 @@
 import asyncio
+from dataclasses import replace
 from contextlib import asynccontextmanager
+import logging
 import sqlite3
 from urllib.parse import urlparse
 from uuid import UUID
@@ -11,12 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from filelock import Timeout
 
 from opendirector.domain.creation.contract_messages import CONTRACT_MESSAGES, contract_message
-from opendirector.installation import data_root, web_root
+from opendirector.installation import Location, folders as startup_folders, web_root
+from opendirector.infrastructure.folder_settings import FolderSettings
 from opendirector.wiring import configure_runtime
 from opendirector.domain.projects import ProjectError, identifier
 from opendirector.domain.providers.capability_messages import MissingToolModelError
 from opendirector.domain.creation.validation import ContractError
-from opendirector.domain.settings import GeneralSettings, GeneralSettingsPatch
+from opendirector.domain.settings import FolderBrowse, FolderSelection, GeneralSettings, GeneralSettingsPatch
 from opendirector.application.creation.creation_generation import CreationGeneration
 from opendirector.application.creation.creation_pipeline import PipelineExecutor
 from opendirector.application.providers.model_catalog import ModelCatalog
@@ -29,6 +32,7 @@ from opendirector.application.motion.motion_generation import MotionGeneration
 from opendirector.application.motion.motion_web_render import motion_web_render_manager
 from opendirector.application.media_tools.tool_tasks import ToolTasks
 from opendirector.application.media_tools.creation_tool_assets import CreationToolAssets
+from opendirector.infrastructure.agent_work import prune_all
 from opendirector.infrastructure.local_projects import LocalProjects, is_transient_sqlite_error
 from opendirector.infrastructure.creation_projects import CreationProjects
 from opendirector.infrastructure.model_configs import ModelConfigs
@@ -37,6 +41,7 @@ from opendirector.integrations.chat_completions import ChatCompletions
 from opendirector_api.creation import creation_routes, preview_until_disconnect
 from opendirector_api.event_hub import ProjectEventHub
 from opendirector_api.agent import agent_routes
+from opendirector_api.memory import memory_routes
 from opendirector_api.motion import motion_routes
 from opendirector_api.library import library_routes
 from opendirector_api.voices import voice_routes
@@ -51,6 +56,7 @@ from opendirector_api.examples import router as example_routes
 from opendirector_api.localization import localized_error
 from opendirector_api.models import (ModelConfigInput, ModelConfigPublic, AgentModelTest,
     ToolModelConnection, ToolModelDiscovery, ModelCapabilityRequest, ModelDiscoveryRequest, ModelBatchInput,
+    ConnectionDiscoveryRequest, ConnectionSaveRequest,
     ToolTaskCreate, ToolPlacement, ImageSelectionCreate, AvailabilityRefresh, AvailabilityCatalog,
     ModelAvailability as ModelAvailabilityResponse, ModelStorage, ModelStoragePublic)
 
@@ -64,16 +70,28 @@ def video_capabilities(value):
     return value.videoCapabilities.model_dump(exclude_none=True) if value.videoCapabilities else None
 
 
+logger = logging.getLogger(__name__)
+
+
 def model_options(value: ModelBatchInput):
     return {key: item.model_dump(exclude_unset=True) for key, item in value.modelOptions.items()}
+
+
+def entry_model_options(entry) -> dict:
+    return {key: item.model_dump(exclude_unset=True) for key, item in entry.modelOptions.items()}
 
 
 def create_app(store: LocalProjects | None = None, chat_provider=None, generation_provider=None, capability_probe=None,
                *, local_inference_backend=None, desktop_updates=None, lan_access: LanAccess | None = None) -> FastAPI:
     configure_runtime()
-    repository = data_root()
+    startup = startup_folders()
+    if startup.unavailable:
+        return recovery_app(FolderSettings(startup), lan_access)
     if store is None:
-        store = LocalProjects(repository)
+        store = LocalProjects(startup.repository)
+        FolderSettings(startup).opened()
+    elif store.repository != startup.repository:
+        startup = replace(startup, active=replace(startup.active, workspace=Location(store.repository, 'user')))
     model_configs = ModelConfigs(store.repository)
     preferences = Preferences(store.repository)
     creation_projects = CreationProjects(store)
@@ -130,6 +148,10 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
     async def lifespan(app):
         await local_models.start()
         try:
+            await asyncio.to_thread(prune_all, store.root, store.state_dir / 'agent-work')
+        except Exception:
+            logger.exception('agent.work.prune.failed')
+        try:
             await creation_generation.start(workshop=character_workshop)
             await creation_tools.start()
             await pipelines.start()
@@ -156,7 +178,7 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
                         if moss.recipes():
                             await asyncio.to_thread(local_moss.shutdown)
 
-    app = FastAPI(title="OpenDirector Local API", version="0.1.8", lifespan=lifespan)
+    app = FastAPI(title="OpenDirector Local API", version="0.1.9", lifespan=lifespan)
     event_hub = ProjectEventHub()
     app.state.event_hub = event_hub
     creation_generation.publish_phase = event_hub.publish_job_phase
@@ -164,6 +186,7 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
     app.include_router(creation_routes(creation_projects, creation_generation,
         prompt_optimization, event_hub=event_hub, workshop=character_workshop))
     app.include_router(agent_routes(creation_projects, creation_generation, model_configs, chat_provider, active=active_agents, event_hub=event_hub))
+    app.include_router(memory_routes(creation_projects))
     app.include_router(motion_routes(motion_generation, projects=creation_projects))
     app.include_router(library_routes(creation_projects))
     app.include_router(voice_routes(creation_generation.voices))
@@ -195,25 +218,6 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
                 "code": "invalid_input",
             },
             status_code=422,
-        )
-
-    @app.exception_handler(ProjectError)
-    async def project_error(request, error):
-        required_capability = error.capability if isinstance(error, MissingToolModelError) else None
-        return JSONResponse(
-            {
-                "detail": localized_error(
-                    request,
-                    chinese=str(error),
-                    status=error.status,
-                    code=error.code,
-                    required_capability=required_capability,
-                ),
-                "code": error.code,
-                **({'requiredCapability': required_capability} if required_capability else {}),
-                **({"details": error.details} if error.details is not None else {}),
-            },
-            status_code=error.status,
         )
 
     @app.exception_handler(ContractError)
@@ -283,6 +287,189 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
             status_code=503,
         )
 
+    app.state.project_store = store
+    register_access(app, lan_access)
+
+    @app.get("/api/model-configs", response_model=list[ModelConfigPublic])
+    def list_model_configs():
+        return local_models.annotate([local_runtime_state(dict(item)) for item in catalog.list()])
+
+    @app.get('/api/model-configs/availability', response_model=AvailabilityCatalog)
+    def model_availability():
+        return availability.list()
+
+    @app.post('/api/model-configs/availability', response_model=AvailabilityCatalog)
+    def refresh_model_availability(value: AvailabilityRefresh):
+        return availability.refresh([str(item) for item in value.configIds] if value.configIds is not None else None, manual=value.manual)
+
+    @app.post('/api/model-configs/availability/check', response_model=ModelAvailabilityResponse)
+    async def check_model_availability(value: ModelDiscoveryRequest):
+        return await catalog.check_availability(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(),
+            str(value.configId) if value.configId else None, connection_type=value.connectionType, protocol=value.protocol,
+            auth_mode=value.authMode, proxy_mode=value.proxyMode, video_adapter=value.videoAdapter,
+            capability_auto_check=value.capabilityAutoCheck)
+
+    folders = FolderSettings(startup)
+
+    @app.get('/api/settings/folders')
+    def get_folder_locations():
+        return folders.snapshot()
+
+    register_folder_actions(app, folders)
+
+    @app.get('/api/settings', response_model=GeneralSettings)
+    def get_settings():
+        return preferences.get()
+
+    @app.patch('/api/settings', response_model=GeneralSettings)
+    def update_settings(value: GeneralSettingsPatch):
+        return preferences.update(value.model_dump(exclude_unset=True))
+
+    @app.get('/api/model-services/{config_id}/storage', response_model=ModelStoragePublic)
+    def read_model_storage(config_id: UUID):
+        return model_configs.storage(str(config_id))
+
+    @app.post('/api/model-services/{config_id}/storage', response_model=ModelStoragePublic)
+    def save_model_storage(config_id: UUID, value: ModelStorage):
+        return model_configs.save_storage(str(config_id), value.model_dump())
+
+    @app.delete('/api/model-services/{config_id}', status_code=204)
+    def delete_model_service(config_id: UUID):
+        require_unmanaged(str(config_id))
+        catalog.delete_service(str(config_id))
+
+    @app.post('/api/model-configs/batch', response_model=list[ModelConfigPublic])
+    def save_model_batch(value: ModelBatchInput):
+        if value.configId:
+            require_unmanaged(str(value.configId))
+        return catalog.save_many(value.kind, value.url, value.modelIds, value.apiKey.get_secret_value(),
+                                 str(value.configId) if value.configId else None, connection_type=value.connectionType,
+                                 protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode, video_adapter=value.videoAdapter,
+                                 video_capabilities=video_capabilities(value), input_modalities=value.inputModalities,
+                                 model_options=model_options(value), append_only=value.appendOnly,
+                                 capabilities_supplied='videoCapabilities' in value.model_fields_set, capability_auto_check=value.capabilityAutoCheck,
+                                 self_hosted_opt_in=value.selfHostedOptIn,
+                                 next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None,
+                                 storage=value.storage.model_dump() if value.storage is not None else None)
+
+    @app.post('/api/model-configs/connect-tool', response_model=ModelConfigPublic)
+    async def connect_tool_model(value: ToolModelConnection):
+        return await catalog.connect_tool(value.capability, value.modelId, value.url, value.apiKey.get_secret_value(),
+                                          str(value.configId) if value.configId else None)
+
+    @app.post('/api/model-configs/discover-tool')
+    async def discover_tool_models(value: ToolModelDiscovery):
+        return await catalog.discover_tool(value.capabilities, value.url, value.apiKey.get_secret_value(),
+                                           str(value.configId) if value.configId else None)
+
+    @app.post('/api/model-configs/discover')
+    async def discover_models(value: ModelDiscoveryRequest):
+        models = await catalog.discover(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(),
+                                        str(value.configId) if value.configId else None, connection_type=value.connectionType,
+                                        protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode)
+        return {'models': models}
+
+    @app.post('/api/model-configs/discover-many')
+    async def discover_connection_models(value: ConnectionDiscoveryRequest):
+        return {'results': await catalog.discover_many(
+            [{'kind': entry.kind, 'protocol': entry.protocol} for entry in value.kinds],
+            value.url, value.apiKey.get_secret_value(), connection_type=value.connectionType,
+            auth_mode=value.authMode, proxy_mode=value.proxyMode)}
+
+    @app.post('/api/model-configs/connections')
+    def save_connection(value: ConnectionSaveRequest):
+        return catalog.save_connection(
+            [{'kind': entry.kind, 'protocol': entry.protocol, 'modelIds': entry.modelIds,
+              'modelOptions': entry_model_options(entry)} for entry in value.entries],
+            value.url, value.apiKey.get_secret_value(), connection_type=value.connectionType,
+            auth_mode=value.authMode, proxy_mode=value.proxyMode,
+            capability_auto_check=value.capabilityAutoCheck,
+            self_hosted_opt_in=value.selfHostedOptIn,
+            provider_id=str(value.providerId) if value.providerId else None,
+            request_id=str(value.requestId) if value.requestId else None,
+            previous_request_id=str(value.previousRequestId) if value.previousRequestId else None)
+
+    @app.post('/api/model-configs/test-agent')
+    async def test_agent_model(value: AgentModelTest):
+        elapsed = await catalog.test_agent(value.url, value.modelId, value.apiKey.get_secret_value(),
+                                           str(value.configId) if value.configId else None, connection_type=value.connectionType,
+                                           protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode,
+                                           capability_auto_check=value.capabilityAutoCheck)
+        return {'elapsedMs': elapsed}
+
+    @app.post("/api/model-configs", response_model=ModelConfigPublic)
+    def create_model_config(value: ModelConfigInput):
+        return catalog.save(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(), connection_type=value.connectionType, protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode,
+                            video_adapter=value.videoAdapter, video_capabilities=video_capabilities(value),
+                            capabilities_supplied='videoCapabilities' in value.model_fields_set, input_modalities=value.inputModalities,
+                            capability_auto_check=value.capabilityAutoCheck, self_hosted_opt_in=value.selfHostedOptIn,
+                            next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None)
+
+    @app.post('/api/model-configs/capabilities')
+    async def model_capabilities(value: ModelCapabilityRequest):
+        capabilities = await catalog.capabilities(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(),
+                                                  source=value.source, config_id=str(value.configId) if value.configId else None,
+                                                  connection_type=value.connectionType, protocol=value.protocol, auth_mode=value.authMode,
+                                                  proxy_mode=value.proxyMode, video_adapter=value.videoAdapter)
+        return {'videoCapabilities': capabilities}
+
+    @app.patch("/api/model-configs/{config_id}", response_model=ModelConfigPublic)
+    def update_model_config(config_id: UUID, value: ModelConfigInput):
+        require_unmanaged(str(config_id))
+        return catalog.save(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(), str(config_id), connection_type=value.connectionType, protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode,
+                            video_adapter=value.videoAdapter, video_capabilities=video_capabilities(value),
+                            capabilities_supplied='videoCapabilities' in value.model_fields_set, input_modalities=value.inputModalities,
+                            capability_auto_check=value.capabilityAutoCheck, self_hosted_opt_in=value.selfHostedOptIn,
+                            next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None)
+
+    @app.delete("/api/model-configs/{config_id}", status_code=204)
+    def delete_model_config(config_id: UUID):
+        require_unmanaged(str(config_id))
+        catalog.delete(str(config_id))
+
+    @app.get('/api/tools')
+    def tool_catalog():
+        return creation_tools.catalog()
+
+    def register_selection_route(service, prefix):
+        @app.post(prefix)
+        async def image_selection(project_id: UUID, value: ImageSelectionCreate, request: Request,
+                                  x_opendirector_session: str = Header()):
+            # Preview work has no durable task; disconnecting cancels the local
+            # upstream request without disturbing accepted tool executions.
+            return await preview_until_disconnect(request, service.selection_preview(
+                str(project_id), value.model_dump(mode='json'), identifier(x_opendirector_session)))
+
+    register_selection_route(creation_tools, '/api/creation/projects/{project_id}/image-selections')
+
+    def register_tool_routes(service, prefix):
+        @app.get(prefix)
+        def tool_tasks(project_id: UUID):
+            return {'tasks': service.list(str(project_id))}
+
+        @app.post(prefix, status_code=202)
+        async def submit(project_id: UUID, value: ToolTaskCreate, x_opendirector_session: str = Header()):
+            return await service.submit(str(project_id), value.model_dump(mode='json', exclude_none=True), identifier(x_opendirector_session))
+
+        @app.get(prefix + '/{task_id}')
+        def task(project_id: UUID, task_id: UUID):
+            return service.get(str(project_id), str(task_id))
+
+        @app.post(prefix + '/{task_id}/cancel')
+        async def cancel(project_id: UUID, task_id: UUID, x_opendirector_session: str = Header()):
+            return await service.cancel(str(project_id), str(task_id), identifier(x_opendirector_session), wait=False)
+
+        @app.post(prefix + '/{task_id}/placement')
+        def placement(project_id: UUID, task_id: UUID, value: ToolPlacement, x_opendirector_session: str = Header()):
+            return service.placement(str(project_id), str(task_id), value.state, identifier(x_opendirector_session), policy=value.policy)
+
+    register_tool_routes(creation_tools, '/api/creation/projects/{project_id}/tool-tasks')
+
+    register_web(app, lan_access)
+    return app
+
+
+def register_access(app, lan_access):
     @app.middleware("http")
     async def local_requests(request: Request, call_next):
         if lan_access is not None:
@@ -336,154 +523,10 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok"}
+        return {"status": "ok" if app.state.project_store is not None else "folder_recovery"}
 
-    @app.get("/api/model-configs", response_model=list[ModelConfigPublic])
-    def list_model_configs():
-        return local_models.annotate([local_runtime_state(dict(item)) for item in catalog.list()])
 
-    @app.get('/api/model-configs/availability', response_model=AvailabilityCatalog)
-    def model_availability():
-        return availability.list()
-
-    @app.post('/api/model-configs/availability', response_model=AvailabilityCatalog)
-    def refresh_model_availability(value: AvailabilityRefresh):
-        return availability.refresh([str(item) for item in value.configIds] if value.configIds is not None else None, manual=value.manual)
-
-    @app.post('/api/model-configs/availability/check', response_model=ModelAvailabilityResponse)
-    async def check_model_availability(value: ModelDiscoveryRequest):
-        return await catalog.check_availability(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(),
-            str(value.configId) if value.configId else None, connection_type=value.connectionType, protocol=value.protocol,
-            auth_mode=value.authMode, proxy_mode=value.proxyMode, video_adapter=value.videoAdapter,
-            capability_auto_check=value.capabilityAutoCheck)
-
-    @app.get('/api/settings', response_model=GeneralSettings)
-    def get_settings():
-        return preferences.get()
-
-    @app.patch('/api/settings', response_model=GeneralSettings)
-    def update_settings(value: GeneralSettingsPatch):
-        return preferences.update(value.model_dump())
-
-    @app.get('/api/model-services/{config_id}/storage', response_model=ModelStoragePublic)
-    def read_model_storage(config_id: UUID):
-        return model_configs.storage(str(config_id))
-
-    @app.post('/api/model-services/{config_id}/storage', response_model=ModelStoragePublic)
-    def save_model_storage(config_id: UUID, value: ModelStorage):
-        return model_configs.save_storage(str(config_id), value.model_dump())
-
-    @app.delete('/api/model-services/{config_id}', status_code=204)
-    def delete_model_service(config_id: UUID):
-        require_unmanaged(str(config_id))
-        catalog.delete_service(str(config_id))
-
-    @app.post('/api/model-configs/batch', response_model=list[ModelConfigPublic])
-    def save_model_batch(value: ModelBatchInput):
-        if value.configId:
-            require_unmanaged(str(value.configId))
-        return catalog.save_many(value.kind, value.url, value.modelIds, value.apiKey.get_secret_value(),
-                                 str(value.configId) if value.configId else None, connection_type=value.connectionType,
-                                 protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode, video_adapter=value.videoAdapter,
-                                 video_capabilities=video_capabilities(value), input_modalities=value.inputModalities,
-                                 model_options=model_options(value), append_only=value.appendOnly,
-                                 capabilities_supplied='videoCapabilities' in value.model_fields_set, capability_auto_check=value.capabilityAutoCheck,
-                                 next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None,
-                                 storage=value.storage.model_dump() if value.storage is not None else None)
-
-    @app.post('/api/model-configs/connect-tool', response_model=ModelConfigPublic)
-    async def connect_tool_model(value: ToolModelConnection):
-        return await catalog.connect_tool(value.capability, value.modelId, value.url, value.apiKey.get_secret_value(),
-                                          str(value.configId) if value.configId else None)
-
-    @app.post('/api/model-configs/discover-tool')
-    async def discover_tool_models(value: ToolModelDiscovery):
-        return await catalog.discover_tool(value.capabilities, value.url, value.apiKey.get_secret_value(),
-                                           str(value.configId) if value.configId else None)
-
-    @app.post('/api/model-configs/discover')
-    async def discover_models(value: ModelDiscoveryRequest):
-        models = await catalog.discover(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(),
-                                        str(value.configId) if value.configId else None, connection_type=value.connectionType,
-                                        protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode)
-        return {'models': models}
-
-    @app.post('/api/model-configs/test-agent')
-    async def test_agent_model(value: AgentModelTest):
-        elapsed = await catalog.test_agent(value.url, value.modelId, value.apiKey.get_secret_value(),
-                                           str(value.configId) if value.configId else None, connection_type=value.connectionType,
-                                           protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode,
-                                           capability_auto_check=value.capabilityAutoCheck)
-        return {'elapsedMs': elapsed}
-
-    @app.post("/api/model-configs", response_model=ModelConfigPublic)
-    def create_model_config(value: ModelConfigInput):
-        return catalog.save(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(), connection_type=value.connectionType, protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode,
-                            video_adapter=value.videoAdapter, video_capabilities=video_capabilities(value),
-                            capabilities_supplied='videoCapabilities' in value.model_fields_set, input_modalities=value.inputModalities,
-                            capability_auto_check=value.capabilityAutoCheck,
-                            next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None)
-
-    @app.post('/api/model-configs/capabilities')
-    async def model_capabilities(value: ModelCapabilityRequest):
-        capabilities = await catalog.capabilities(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(),
-                                                  source=value.source, config_id=str(value.configId) if value.configId else None,
-                                                  connection_type=value.connectionType, protocol=value.protocol, auth_mode=value.authMode,
-                                                  proxy_mode=value.proxyMode, video_adapter=value.videoAdapter)
-        return {'videoCapabilities': capabilities}
-
-    @app.patch("/api/model-configs/{config_id}", response_model=ModelConfigPublic)
-    def update_model_config(config_id: UUID, value: ModelConfigInput):
-        require_unmanaged(str(config_id))
-        return catalog.save(value.kind, value.url, value.modelId, value.apiKey.get_secret_value(), str(config_id), connection_type=value.connectionType, protocol=value.protocol, auth_mode=value.authMode, proxy_mode=value.proxyMode,
-                            video_adapter=value.videoAdapter, video_capabilities=video_capabilities(value),
-                            capabilities_supplied='videoCapabilities' in value.model_fields_set, input_modalities=value.inputModalities,
-                            capability_auto_check=value.capabilityAutoCheck,
-                            next_labs_token=value.nextLabsToken.get_secret_value() if value.nextLabsToken is not None else None)
-
-    @app.delete("/api/model-configs/{config_id}", status_code=204)
-    def delete_model_config(config_id: UUID):
-        require_unmanaged(str(config_id))
-        catalog.delete(str(config_id))
-
-    @app.get('/api/tools')
-    def tool_catalog():
-        return creation_tools.catalog()
-
-    def register_selection_route(service, prefix):
-        @app.post(prefix)
-        async def image_selection(project_id: UUID, value: ImageSelectionCreate, request: Request,
-                                  x_opendirector_session: str = Header()):
-            # Preview work has no durable task; disconnecting cancels the local
-            # upstream request without disturbing accepted tool executions.
-            return await preview_until_disconnect(request, service.selection_preview(
-                str(project_id), value.model_dump(mode='json'), identifier(x_opendirector_session)))
-
-    register_selection_route(creation_tools, '/api/creation/projects/{project_id}/image-selections')
-
-    def register_tool_routes(service, prefix):
-        @app.get(prefix)
-        def tool_tasks(project_id: UUID):
-            return {'tasks': service.list(str(project_id))}
-
-        @app.post(prefix, status_code=202)
-        async def submit(project_id: UUID, value: ToolTaskCreate, x_opendirector_session: str = Header()):
-            return await service.submit(str(project_id), value.model_dump(mode='json', exclude_none=True), identifier(x_opendirector_session))
-
-        @app.get(prefix + '/{task_id}')
-        def task(project_id: UUID, task_id: UUID):
-            return service.get(str(project_id), str(task_id))
-
-        @app.post(prefix + '/{task_id}/cancel')
-        async def cancel(project_id: UUID, task_id: UUID, x_opendirector_session: str = Header()):
-            return await service.cancel(str(project_id), str(task_id), identifier(x_opendirector_session), wait=False)
-
-        @app.post(prefix + '/{task_id}/placement')
-        def placement(project_id: UUID, task_id: UUID, value: ToolPlacement, x_opendirector_session: str = Header()):
-            return service.placement(str(project_id), str(task_id), value.state, identifier(x_opendirector_session), policy=value.policy)
-
-    register_tool_routes(creation_tools, '/api/creation/projects/{project_id}/tool-tasks')
-
+def register_web(app, lan_access, recovery=False):
     dist = web_root()
     if dist.is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="assets")
@@ -501,10 +544,13 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
 
         def workspace_page():
             path = dist / "index.html"
-            if lan_access is None:
+            if lan_access is None and not recovery:
                 return FileResponse(path)
+            tags = '<meta name="opendirector-host" content="lan">' if lan_access else ''
+            if recovery:
+                tags += '<meta name="folder-recovery" content="1">'
             html = path.read_text(encoding="utf-8")
-            return HTMLResponse(html.replace("<head>", '<head><meta name="opendirector-host" content="lan">', 1))
+            return HTMLResponse(html.replace("<head>", "<head>" + tags, 1), headers={'Cache-Control': 'no-store'})
 
         @app.get("/")
         def index():
@@ -517,4 +563,46 @@ def create_app(store: LocalProjects | None = None, chat_provider=None, generatio
         def canvas_route(path: str):
             return workspace_page()
 
+
+def recovery_app(settings: FolderSettings, lan_access: LanAccess | None) -> FastAPI:
+    app = FastAPI()
+    app.state.project_store = None
+    app.state.desktop_activity = lambda: dict(agents=0, generations=0, tools=0)
+    register_access(app, lan_access)
+    register_web(app, lan_access, recovery=True)
+
+    @app.get('/api/settings/folders/unavailable')
+    def unavailable():
+        return settings.startup.unavailable
+
+    register_folder_actions(app, settings)
     return app
+
+
+def register_folder_actions(app: FastAPI, settings: FolderSettings):
+    @app.exception_handler(ProjectError)
+    async def project_error(request, error):
+        required_capability = error.capability if isinstance(error, MissingToolModelError) else None
+        return JSONResponse(
+            {
+                "detail": localized_error(
+                    request,
+                    chinese=str(error),
+                    status=error.status,
+                    code=error.code,
+                    required_capability=required_capability,
+                ),
+                "code": error.code,
+                **({'requiredCapability': required_capability} if required_capability else {}),
+                **({"details": error.details} if error.details is not None else {}),
+            },
+            status_code=error.status,
+        )
+
+    @app.post('/api/settings/folders/browse')
+    def browse_folder(value: FolderBrowse):
+        return settings.browse(value)
+
+    @app.put('/api/settings/folders')
+    def set_folder_location(value: FolderSelection, token: str | None = Header(None, alias='If-Match')):
+        return settings.save(value, token)

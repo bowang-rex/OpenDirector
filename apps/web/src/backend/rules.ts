@@ -15,7 +15,13 @@ import {
 } from "../contracts/ruleFacts.generated.ts";
 import { subjectReferenceNodes } from "../features/library/subjectReferences.ts";
 export { subjectReferenceNodes } from "../features/library/subjectReferences.ts";
-import { frameImageLimitIssue } from "../features/canvas/frameReferences.ts";
+import {
+  effectiveResolution,
+  frameImageLimitIssue,
+  frameRatios,
+  normalizeFrameRatio,
+  normalizeVideoFrameMode,
+} from "../features/canvas/frameReferences.ts";
 import { nodeDownstreamKinds } from "../features/canvas/connectionPolicy.ts";
 import {
   chosenAudioTask,
@@ -65,6 +71,8 @@ export interface InputRules {
   maxAudios: number;
   videoModes: BackendVideoMode[];
   aspectRatios?: string[] | null;
+  aspectRatiosByResolution?: CreationInputRules["aspectRatiosByResolution"];
+  frameAspectRatiosByResolution?: CreationInputRules["frameAspectRatiosByResolution"];
   frameRoles?: ("first_frame" | "last_frame")[] | null;
   audioReferenceStandalone?: boolean | null;
   audioTasks?: CreationInputRules["audioTasks"];
@@ -81,6 +89,7 @@ export interface InputRules {
 export interface ModelConfig {
   localDeployment?: { id: string; state: import("./localModels.ts").DeploymentState; operation: "image" | "tts" | "asr" | "music" } | null;
   capabilityAutoCheck?: boolean | null;
+  selfHostedOptIn?: boolean;
   availability?: ModelAvailability | null;
   storageReady?: boolean;
   providerId?: string | null;
@@ -92,10 +101,13 @@ export interface ModelConfig {
   protocol:
     | "openai"
     | "volcengine"
+    | "openrouter"
     | "higgsfield_open"
     | "opendev_magi"
     | "minimax_video_v2"
     | "happywan_video"
+    | "bailian_image"
+    | "bailian_audio"
     | "kling_video"
     | "runninghub"
     | "bigmodel_video"
@@ -301,7 +313,8 @@ export function backendReferenceIssue(
   )
     return tNow("errors.rules.firstLastReference");
   if (settings.mode === "video" && (settings.videoMode === "edit" || settings.videoMode === "extend") &&
-      kind !== "video" && kind !== "text")
+      kind !== "video" && kind !== "text" &&
+      !(settings.videoMode === "edit" && (kind === "image" || kind === "audio")))
     return tNow("errors.rules.happywanSource");
   if (kind === "subject") {
     if (!nodeDownstreamKinds(node).includes(settings.mode))
@@ -487,7 +500,7 @@ export function backendVideoMode(
   return effectiveVideoMode({
     mode: settings.videoMode,
     allowedModes: config?.inputRules.videoModes ?? [],
-    hasNonTextMedia: (config?.protocol === "opendev_magi" && Boolean(settings.referenceMediaUrls?.length)) ||
+    hasNonTextMedia: !!settings.seedance?.arkMedia.length || (config?.protocol === "opendev_magi" && Boolean(settings.referenceMediaUrls?.length)) ||
       references.some((item) => item.node.data.kind !== "text"),
     configured: config != null,
   });
@@ -521,6 +534,20 @@ export function backendResolutions(
   });
 }
 
+export function klingResolution(
+  resolution: string,
+  protocol: ModelConfig["protocol"],
+  caps: VideoCapabilities | null | undefined,
+  choices: readonly string[],
+): string {
+  if (resolution !== "auto") return resolution;
+  if (!caps || protocol === "runninghub") return "1080P";
+  const eligible = choices;
+  if (caps.defaultResolution !== "auto" && eligible.includes(caps.defaultResolution))
+    return caps.defaultResolution;
+  return eligible.includes("1080P") ? "1080P" : eligible.find((item) => item !== "auto") ?? "1080P";
+}
+
 export function backendDurations(config: ModelConfig | undefined): number[] {
   return [
     ...new Set(
@@ -531,14 +558,24 @@ export function backendDurations(config: ModelConfig | undefined): number[] {
   ].sort((a, b) => a - b);
 }
 
+export function happywan4K(settings: { resolution?: string }, config?: ModelConfig) {
+  return config?.protocol === "happywan_video" && config.modelId === "happywan-prime" &&
+    effectiveResolution(settings, config.inputRules) === "4K";
+}
+
 export function backendAspectRatios(
-  settings: Pick<GenerationSettings, "mode" | "videoMode">,
+  settings: Pick<GenerationSettings, "mode" | "videoMode"> & Partial<Pick<GenerationSettings, "resolution" | "firstFrameNodeId" | "lastFrameNodeId">>,
   config?: ModelConfig,
+  hasFrame = false,
 ): string[] {
+  const rules = config?.inputRules;
+  const resolution = effectiveResolution(settings, rules);
   return aspectRatioChoices({
     kind: settings.mode,
     videoMode: settings.videoMode,
-    publishedRatios: config?.inputRules.aspectRatios ?? null,
+    modelId: config?.modelId,
+    publishedRatios: frameRatios(settings, rules, hasFrame) ??
+      (resolution ? rules?.aspectRatiosByResolution?.[resolution] : undefined) ?? rules?.aspectRatios ?? null,
     protocol: config?.protocol ?? null,
     dimensioned: Boolean(
       config?.inputRules.videoCapabilities?.outputs.some(
@@ -628,7 +665,7 @@ export function serviceVideoSettings(
   incoming: readonly CanvasNode[] = [],
   modelChanged = false,
 ): GenerationSettings {
-  const next = { ...settings };
+  let next = normalizeVideoFrameMode({ ...settings }, config.inputRules);
   if (config.protocol === "opendev_magi") next.videoMode = "reference";
   else if (modelChanged) next.referenceMediaUrls = undefined;
   const caps = config.inputRules.videoCapabilities;
@@ -646,11 +683,16 @@ export function serviceVideoSettings(
     config.inputRules.videoModes.includes("first_frame")
   )
     next.videoMode = "first-last";
-  if (config.protocol !== "happywan_video") {
+  const seedance26 = config.inputRules.profile === "seedance-2.6";
+  if (!seedance26) delete next.seedance;
+  else if (next.seedance && next.videoMode !== "reference")
+    next.seedance = { ...next.seedance, taskType: "auto" };
+  if (!seedance26 && config.protocol !== "happywan_video") {
     next.videoAutoDuration = undefined;
     next.returnLastFrame = undefined;
     next.videoOutputFormat = undefined;
-  } else if (next.videoMode === "edit" || next.videoMode === "extend") {
+  } else if (next.videoMode === "edit" || next.videoMode === "extend" ||
+      next.seedance?.taskType === "edit" || next.seedance?.taskType === "extend") {
     next.aspectRatio = "auto";
   }
   const resolutions = backendResolutions(next, config, incoming);
@@ -664,7 +706,10 @@ export function serviceVideoSettings(
           ? preferred
           : "auto";
   }
-  return next;
+  const fourK = happywan4K(next, config);
+  if (!fourK) next.dynamicRange = undefined;
+  if (fourK) next.videoOutputFormat = undefined;
+  return normalizeFrameRatio(next, config.inputRules, incoming.some((node) => node.data.kind === "image"));
 }
 
 /**
@@ -858,6 +903,20 @@ export function backendBlocker(
   )
     return tNow("errors.rules.audioDisable");
   if (settings.mode === "video") {
+    if (rules.aspectRatiosByResolution &&
+        !backendAspectRatios(settings, config, references.some(({ node }) => node.data.kind === "image")).includes(settings.aspectRatio))
+      return tNow("errors.rules.videoAspectRatio");
+    if (rules.profile === "seedance-2.6" && settings.seedance) {
+      const { taskType, arkMedia } = settings.seedance;
+      const media = references.filter((r) => ["image", "video", "audio"].includes(r.node.data.kind));
+      if ((taskType === "edit" || taskType === "extend") &&
+          !arkMedia.some((m) => m.role === "reference_video") &&
+          !media.some((r) => r.node.data.kind === "video" &&
+            (r.node.data.media?.durationSeconds ?? 0) >= (taskType === "edit" ? 4 : 2)))
+        return tNow("generation.seedance.videoRequired");
+      if (taskType === "reference" && !media.length && !arkMedia.length)
+        return tNow("generation.seedance.referenceRequired");
+    }
     const durations = backendDurations(config);
     if (
       settings.videoMode !== "control" && !settings.videoAutoDuration &&

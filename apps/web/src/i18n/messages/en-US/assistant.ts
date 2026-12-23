@@ -1,6 +1,17 @@
 /** English assistant copy. Keys must match `zh-CN/assistant.ts`. */
 export const assistant = {
   "assistant.reply.sourceUnavailable": "Source unavailable",
+  "assistant.reply.canvasLink.materialize": "This item is not on the canvas yet.",
+  "assistant.reply.canvasLink.ambiguous": "This link matches several canvas items.",
+  "assistant.reply.canvasLink.missing": "This linked item is not in the project.",
+  "assistant.reply.canvasLink.unavailable": "Could not resolve this link. Try again.",
+  "assistant.reply.canvasLink.crossProject": "This link points to another project.",
+  "assistant.reply.canvasLink.hiddenHint": "This link points to a hidden canvas item.",
+  "assistant.reply.canvasLink.reveal": "Show it on the canvas",
+  "assistant.reply.canvasLink.showOnCanvas": "Add it to the canvas",
+  "assistant.reply.canvasLink.actions": "Canvas link actions",
+  "assistant.reply.canvasLink.openProject": "Open project",
+  "assistant.reply.canvasLink.hiddenCandidate": "hidden",
   "assistant.reply.copyLink": "Copy link",
   "assistant.reply.copyLinkFailed": "Copy failed; select the URL to copy it",
   "assistant.reply.openLink": "Open link",
@@ -81,7 +92,7 @@ export const assistant = {
   "assistant.panel.send": "Send message",
   "assistant.panel.stop": "Stop reply",
   "assistant.panel.upload": "Upload reference",
-  "assistant.panel.uploadHint": "Upload images, video, audio or text",
+  "assistant.panel.uploadHint": "Upload images, video, audio, text, DOCX scripts, XLSX shot lists or CSV files",
   "assistant.panel.mention": "Reference project assets",
   "assistant.panel.mentionHint": "Reference project assets (@)",
   "assistant.panel.insertReferenceFailed": "Could not insert the reference. Try again.",
@@ -173,13 +184,26 @@ export const assistant = {
   "assistant.reply.empty": "This reply produced no content.",
   "assistant.failure.login":
     "The Agent CLI is not signed in, or its credential was rejected. Sign in with that CLI, or choose another runtime in the Agent panel.",
+  "assistant.failure.dsh.workspace": "Workspace access was denied. DeepSeek Harness did not start and no generation was submitted. Check read and write access for this account on this folder only, then choose Edit and resend.",
+  "assistant.failure.dsh.launch": "The system blocked dsh before any generation was submitted. Check whether this account can run dsh in this folder, then choose Edit and resend.",
+  "assistant.failure.dsh.sandbox": "A DeepSeek Harness tool could not use the workspace. Check sandbox availability and read/write access to this folder, and review existing jobs before choosing Edit and resend to avoid duplicates.",
   "assistant.failure.cleanup":
     "The Agent CLI process tree may still be running. Check system processes before retrying.",
   "assistant.failure.exit":
     "The Agent CLI exited before this turn finished. Check its sign-in and configuration; this turn keeps its output in the trace.",
   "assistant.failure.output":
     "The Agent CLI returned output this app cannot read, so this turn has no reply. Check its version and this turn's trace, or choose another runtime.",
+  "assistant.failure.outputLimit":
+    "The model reached its output length limit without generating a reply. Lower the thinking level or switch to another model, then retry.",
+  "assistant.failure.budget":
+    "This turn's context is over the request budget. Shorten the current message or remove some attachments or references; alternatively, start a new conversation or clear archived conversations, then retry.",
+  "assistant.failure.compaction":
+    "Pi failed to compact the conversation context repeatedly, so this turn was stopped. Start a new conversation or switch to a model with larger context and output limits, then try again.",
   "assistant.reply.copy": "Copy",
+  "assistant.reply.locate": "Locate on canvas",
+  "assistant.reply.locateItem": "Show {title} on canvas",
+  "assistant.reply.locateRepeated": "Show {title} on canvas ({index}/{total})",
+  "assistant.reply.unavailable": "Item unavailable",
   "assistant.reply.suggestions": "Suggested replies",
   "assistant.reply.useSuggestion": "Use this suggestion as the draft text",
   "assistant.reply.copyReply": "Copy reply",
@@ -345,6 +369,7 @@ export const assistant = {
     other: " ({count} running)",
   },
   "assistant.activity.thinking": "Thinking…",
+  "assistant.activity.compacting": "Compacting context…",
   "assistant.activity.plan": "Running plan: {step}",
   "assistant.activity.replying": "Thinking…",
 

@@ -4,17 +4,32 @@ import type { MessageKey } from "../../i18n/types.ts";
 import { defaultTranslate } from "./assistantTranslate.ts";
 
 const BY_CODE: Record<string, MessageKey> = {
+  dsh_workspace_denied: "assistant.failure.dsh.workspace",
+  dsh_launch_denied: "assistant.failure.dsh.launch",
+  dsh_sandbox_denied: "assistant.failure.dsh.sandbox",
   agent_cli_login: "assistant.failure.login",
   agent_cli_cleanup_failed: "assistant.failure.cleanup",
   agent_cli_exit: "assistant.failure.exit",
   agent_cli_output_invalid: "assistant.failure.output",
+  agent_output_limit: "assistant.failure.outputLimit",
+  context_budget_exceeded: "assistant.failure.budget",
+  pi_compaction_failed: "assistant.failure.compaction",
 };
 
 export function assistantFailureText(
-  message: Pick<ChatMessage, "error" | "errorCode">,
+  message: Pick<ChatMessage, "error" | "errorCode" | "errorWorkspace">,
   t: Translate = defaultTranslate,
 ): string {
   const key = message.errorCode ? BY_CODE[message.errorCode] : undefined;
-  if (key) return t(key);
+  if (key) return [t(key), message.errorWorkspace].filter(Boolean).join(" ");
   return message.error ?? "";
+}
+
+export function assistantFailureVisible(
+  message: Pick<ChatMessage, "error" | "errorCode" | "status" | "text" | "tools">,
+): boolean {
+  if (message.status === "streaming") return false;
+  if (message.status === "interrupted" && (message.error || message.errorCode)) return true;
+  return (!message.text || message.errorCode === "agent_cli_cleanup_failed" || !!message.error) &&
+    (!message.tools?.length || !!message.error);
 }

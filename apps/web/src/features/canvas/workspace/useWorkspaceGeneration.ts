@@ -27,12 +27,13 @@ import { lockedNodeIds } from "../hierarchy";
 import { imageAnnotationPayload } from "../../media-tools/imageActionPayload";
 import {
   appendPendingResult,
+  appendPresetGeneration,
   removePendingResult,
   validateNodeActionSource,
-  type GenerationResultMode,
   type LinkedMediaResult,
   type ResultSource,
 } from "../linkedResults";
+import { newNodeGenerationSettings } from "../../providers/modelResolution.ts";
 import { type CanvasNode } from "../../providers/model";
 import { incomingReferenceNodes } from "../generationReferenceContent.ts";
 import { getNodeGenerationSettings } from "../NodeComposer";
@@ -207,7 +208,8 @@ export function useWorkspaceGeneration(
     request: GenerationRequest,
     origin: ResultSource,
     _title: string,
-    resultMode: GenerationResultMode = "replace",
+    count = 1,
+    current = historyRef.current.present,
   ): Promise<string[]> => {
     const id = crypto.randomUUID();
     let jobIds: string[] = [];
@@ -226,7 +228,6 @@ export function useWorkspaceGeneration(
     serviceRuns.current.set(id, run);
     refreshRunning();
     try {
-      const current = historyRef.current.present;
       const configured = {
         ...current,
         nodes: current.nodes.map((node) =>
@@ -267,16 +268,21 @@ export function useWorkspaceGeneration(
       refreshRunning();
       const receipt = await creationClient(origin.documentId).submit(
         origin.nodeId,
-        resultMode === "additional" ? "candidate_only" : "if_current",
-        request.batchId,
+        "if_current",
+        count > 1 ? crypto.randomUUID() : undefined,
         run.controller.signal,
-        request.executionSlot,
+        undefined,
+        count > 1 ? count : undefined,
       );
       if (run.controller.signal.aborted) {
         // Once sent, await the original receipt before cancelling its jobs.
         // Never abort delivery and mint a replacement command.
-        for (const jobId of receipt.jobIds)
-          await creationClient(origin.documentId).control(jobId, "cancel");
+        const client = creationClient(origin.documentId);
+        const cancellations = await Promise.allSettled(
+          receipt.jobIds.map((jobId) => client.control(jobId, "cancel")),
+        );
+        const failure = cancellations.find((result) => result.status === "rejected");
+        if (failure) throw failure.reason;
       } else if (receipt.status === "accepted") {
         jobIds = [...(receipt.jobIds ?? [])];
         notify(t("canvas.workspace.toast.generationSubmitted"));
@@ -367,6 +373,35 @@ export function useWorkspaceGeneration(
         CANVAS_TOOLS.find((tool) => tool.id === task.tool)?.title ??
         task.tool,
     );
+    if (task.tool === "image-presets" && imagePresetsFromFields(
+      toolCatalog.capabilities["image-presets"]?.fields,
+    ).some((item) => item.value === task.parameters.preset)) {
+      const selected = String(task.parameters.imageModelConfigId ||
+        toolCatalog.capabilities["image-presets"]?.models?.["image.edit"]?.[0]?.id || "");
+      const settings = newNodeGenerationSettings("image", backendCatalog.models, { image: selected });
+      if (!selected || settings.modelConfigId !== selected) {
+        notify(t("canvas.workspace.error.modelUnavailable"));
+        return;
+      }
+      const result = appendPresetGeneration(
+        present, origin, title, settings, String(task.parameters.preset), task.parameters.faceEmphasis === true,
+      );
+      if (result.error) {
+        notify(result.error);
+        return;
+      }
+      const target = result.document.nodes.at(-1)!;
+      const incoming = incomingNodes(result.document, target.id);
+      if (!incoming.some((item) => item.id === origin.nodeId)) {
+        notify(t("canvas.workspace.error.referenceBatchStale"));
+        return;
+      }
+      closeAction();
+      change(() => result.document);
+      rt.setSelected([target.id]);
+      await runServiceGeneration(target, incoming, result.document);
+      return;
+    }
     const outputKind = toolOutputKind(task.tool, origin.kind);
     const targetNodeId = outputKind ? crypto.randomUUID() : undefined;
     // Persist the draft and owned placeholder before any execution can be accepted.
@@ -669,8 +704,7 @@ export function useWorkspaceGeneration(
     const config = backendModel(settings, backendCatalog.models);
     return presetSkillText(preset, presetImageTitles(settings, sources, config), settings.faceEmphasis === true);
   };
-  const runServiceGeneration = (node: CanvasNode, incoming: CanvasNode[]) => {
-    const document = historyRef.current.present;
+  const runServiceGeneration = (node: CanvasNode, incoming: CanvasNode[], document = historyRef.current.present) => {
     const assets = submissionAssets();
     const plan = serviceGenerationPlan({
       document,
@@ -686,18 +720,7 @@ export function useWorkspaceGeneration(
       notify(plan.message ?? t("canvas.workspace.error.modelUnavailable"));
       return Promise.resolve<string[]>([]);
     }
-    const batchId = plan.count > 1 ? crypto.randomUUID() : undefined;
-    const runs: Promise<string[]>[] = [];
-    for (let index = 0; index < plan.count; index++)
-      runs.push(
-        runServiceTask(
-          { ...plan.request, batchId, executionSlot: index },
-          plan.origin,
-          plan.label,
-          index === 0 ? "replace" : "additional",
-        ),
-      );
-    return Promise.all(runs).then((ids) => ids.flat());
+    return runServiceTask(plan.request, plan.origin, plan.label, plan.count, document);
   };
   const cancelServiceRuns = (nodeId: string) => {
     for (const job of jobs)
